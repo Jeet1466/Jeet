@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './data/store';
 import { Navbar } from './components/Navbar';
 import { KineticScrollHero } from './components/KineticScrollHero';
@@ -17,6 +17,48 @@ import { KineticDesktop3D } from './components/KineticDesktop3D';
 import { FloatingBot } from './components/FloatingBot';
 import { AdminPanel } from './components/AdminPanel';
 import { X } from 'lucide-react';
+import { clamp } from './utils/math';
+
+const ScrollProgressLine: React.FC = () => {
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
+      if (!barRef.current) return;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const ratio = clamp(window.scrollY / maxScroll, 0, 1);
+      barRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  return (
+    <div className="fixed top-0 left-0 right-0 h-[2px] z-[60] pointer-events-none bg-transparent">
+      <div
+        ref={barRef}
+        className="w-full h-full bg-gradient-to-r from-[#dfff00] via-[#00f0ff] to-[#dfff00] origin-left will-change-transform"
+        style={{ transform: 'scaleX(0)' }}
+      />
+    </div>
+  );
+};
 
 const MainContent: React.FC = () => {
   const {
@@ -73,6 +115,9 @@ const MainContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#121414] text-[#e2e2e2] flex flex-col relative selection:bg-[#dfff00] selection:text-[#121414]">
+      {/* Top Global Scroll Progress Line */}
+      <ScrollProgressLine />
+
       {/* Interactive Global Floating Bot Companion (follows user across entire web) */}
       <FloatingBot />
 

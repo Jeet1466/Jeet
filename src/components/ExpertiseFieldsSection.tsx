@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MatrixBackground } from './MatrixBackground';
+import { clamp, smootherstep } from '../utils/math';
 
 interface FieldItem {
   id: string;
+  shortLabel: string;
   tag: string;
   name: string;
   subtitle: string;
@@ -11,32 +13,36 @@ interface FieldItem {
 
 const FIELDS: FieldItem[] = [
   {
-    id: 'field-01',
-    tag: 'FIELD_01 // INTELLIGENCE',
+    id: 'field-ai',
+    shortLabel: 'AI / ML',
+    tag: 'FIELD // INTELLIGENCE',
     name: 'Artificial Intelligence & Machine Learning',
     subtitle: 'Neural Architectures, Quantized Edge Inference & Agentic Systems',
     description:
       'Designing and deploying deep neural networks, transformer fine-tuning pipelines, and real-time computer vision models. Specializing in high-throughput tensor optimization, Retrieval-Augmented Generation (RAG), and agentic tool-use runtimes.'
   },
   {
-    id: 'field-02',
-    tag: 'FIELD_02 // SECURITY',
+    id: 'field-sec',
+    shortLabel: 'Security',
+    tag: 'FIELD // SECURITY',
     name: 'Cybersecurity & Threat Defense',
     subtitle: 'Offensive Security Auditing, Packet Forensics & Zero-Trust Architecture',
     description:
       'Executing rigorous security posture assessments, vulnerability research, and protocol reverse engineering. Enforcing defense-in-depth methodologies, zero-trust authentication boundaries, and automated vulnerability scanning across infrastructure.'
   },
   {
-    id: 'field-03',
-    tag: 'FIELD_03 // SYSTEMS & ARCHITECTURE',
+    id: 'field-sys',
+    shortLabel: 'Systems',
+    tag: 'FIELD // SYSTEMS & ARCHITECTURE',
     name: 'Software Development & Distributed Systems',
     subtitle: 'High-Throughput Microservices, Event Streaming & Scalable Platforms',
     description:
       'Engineering fault-tolerant distributed applications, low-latency microservices, and interactive modern user experiences. Architecting reactive event streams, thread-safe asynchronous runtimes, and high-performance database schemas.'
   },
   {
-    id: 'field-04',
-    tag: 'FIELD_04 // INFRASTRUCTURE',
+    id: 'field-infra',
+    shortLabel: 'Cloud',
+    tag: 'FIELD // INFRASTRUCTURE',
     name: 'Cloud Infrastructure & DevOps',
     subtitle: 'Container Orchestration, Infrastructure as Code & Observability',
     description:
@@ -46,124 +52,384 @@ const FIELDS: FieldItem[] = [
 
 export const ExpertiseFieldsSection: React.FC = () => {
   const [activeFieldId, setActiveFieldId] = useState<string>(FIELDS[0].id);
-  const [visibleFieldIds, setVisibleFieldIds] = useState<Set<string>>(new Set([FIELDS[0].id]));
-  const fieldRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const activeFieldRef = useRef<string>(FIELDS[0].id);
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const railFillRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const tiltRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const topBarRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const spotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const sheenRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const pointerSpotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const titleRefs = useRef<(HTMLHeadingElement | null)[]>([]);
+  const subtitleRefs = useRef<(HTMLHeadingElement | null)[]>([]);
+  const descRefs = useRef<(HTMLParagraphElement | null)[]>([]);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      entries => {
-        entries.forEach(entry => {
-          const id = entry.target.getAttribute('data-field-id');
-          if (!id) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-          if (entry.isIntersecting) {
-            setVisibleFieldIds(prev => new Set(prev).add(id));
-            setActiveFieldId(id);
-          }
-        });
-      },
-      {
-        root: null,
-        rootMargin: '-8% 0px -20% 0px',
-        threshold: 0.15
+    let rafId = 0;
+    let lastScrollY = window.scrollY || 0;
+    let lastTime = performance.now();
+    let smoothedVel = 0;
+
+    const updateScrollEffects = (now: number) => {
+      rafId = 0;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const currentY = window.scrollY || 0;
+      const dy = currentY - lastScrollY;
+      lastScrollY = currentY;
+      const instVel = dt > 0 ? dy / dt : 0;
+      smoothedVel += (instVel - smoothedVel) * (1 - Math.exp(-12 * Math.max(dt, 0.008)));
+
+      const vh = window.innerHeight || 800;
+
+      // 1. Section Header Scroll Reveal + Parallax
+      if (sectionRef.current && headerRef.current) {
+        const sRect = sectionRef.current.getBoundingClientRect();
+        const headerProgress = smootherstep(clamp((vh - sRect.top) / (vh * 0.55), 0, 1));
+        if (prefersReducedMotion) {
+          headerRef.current.style.opacity = '1';
+          headerRef.current.style.transform = 'none';
+        } else {
+          headerRef.current.style.opacity = String(0.2 + 0.8 * headerProgress);
+          headerRef.current.style.transform = `translate3d(0, ${((1 - headerProgress) * 40).toFixed(2)}px, 0)`;
+        }
+
+        // 2. Vertical Scroll Progress Rail Fill
+        if (railFillRef.current) {
+          const totalDist = Math.max(1, sRect.height - vh * 0.45);
+          const scrolled = clamp((vh * 0.55 - sRect.top) / totalDist, 0, 1);
+          railFillRef.current.style.transform = `scaleY(${scrolled.toFixed(4)})`;
+        }
       }
-    );
 
-    fieldRefs.current.forEach(el => {
-      if (el) observer.observe(el);
-    });
+      // 3. Dynamic 3D Perspective Scrubbing, Velocity Skew, Sweeping Sheen & Staggered Inner Depth
+      const targetCenter = vh * 0.48;
+      let bestId = activeFieldRef.current;
+      let bestScore = -1;
+      const velSkew = prefersReducedMotion ? 0 : clamp(smoothedVel * 0.0018, -3.2, 3.2);
 
-    return () => observer.disconnect();
+      cardRefs.current.forEach((card, idx) => {
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        const cardCenter = rect.top + rect.height * 0.5;
+        const normDist = (cardCenter - targetCenter) / (vh * 0.65);
+        const absDist = clamp(Math.abs(normDist), 0, 1);
+        const focus = smootherstep(1 - absDist);
+
+        if (focus > bestScore) {
+          bestScore = focus;
+          bestId = FIELDS[idx].id;
+        }
+
+        if (prefersReducedMotion) {
+          card.style.opacity = '1';
+          card.style.transform = 'none';
+        } else {
+          const scale = 0.89 + 0.11 * focus;
+          const rotateX = clamp(normDist * 11, -12, 12);
+          const rotateY = (idx % 2 === 0 ? 1 : -1) * clamp(normDist * 4.5, -5, 5);
+          const translateY = normDist * 32;
+          const translateX = idx % 2 === 0 ? (1 - focus) * -28 : (1 - focus) * 28;
+          const opacity = 0.28 + 0.72 * focus;
+
+          card.style.opacity = opacity.toFixed(3);
+          card.style.transform = `perspective(1200px) translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, 0) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) skewY(${velSkew.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        }
+
+        const topBar = topBarRefs.current[idx];
+        if (topBar) {
+          topBar.style.transform = `scaleX(${Math.max(0.1, focus).toFixed(3)})`;
+        }
+
+        const spot = spotRefs.current[idx];
+        if (spot && !prefersReducedMotion) {
+          spot.style.opacity = (focus * 0.95).toFixed(3);
+          spot.style.transform = `translate3d(${(normDist * 160).toFixed(1)}px, ${(normDist * -42).toFixed(1)}px, 0) scale(${(0.9 + focus * 0.25).toFixed(3)})`;
+        }
+
+        const sheen = sheenRefs.current[idx];
+        if (sheen && !prefersReducedMotion) {
+          const sweepX = -110 + (1 - normDist) * 140;
+          sheen.style.opacity = (focus * 0.35).toFixed(3);
+          sheen.style.transform = `translate3d(${sweepX.toFixed(1)}%, 0, 0) skewX(-20deg)`;
+        }
+
+        // Staggered inner depth parallax layers
+        if (!prefersReducedMotion) {
+          const tagEl = tagRefs.current[idx];
+          if (tagEl) {
+            tagEl.style.transform = `translate3d(${((1 - focus) * -18).toFixed(2)}px, ${(normDist * -8).toFixed(2)}px, 0)`;
+          }
+          const titleEl = titleRefs.current[idx];
+          if (titleEl) {
+            titleEl.style.transform = `translate3d(${((1 - focus) * (idx % 2 === 0 ? 14 : -14)).toFixed(2)}px, ${(normDist * -12).toFixed(2)}px, 0)`;
+          }
+          const subEl = subtitleRefs.current[idx];
+          if (subEl) {
+            subEl.style.transform = `translate3d(${((1 - focus) * 16).toFixed(2)}px, ${(normDist * -6).toFixed(2)}px, 0)`;
+          }
+          const descEl = descRefs.current[idx];
+          if (descEl) {
+            descEl.style.transform = `translate3d(0, ${(normDist * 10).toFixed(2)}px, 0)`;
+          }
+        }
+      });
+
+      if (bestId !== activeFieldRef.current) {
+        activeFieldRef.current = bestId;
+        setActiveFieldId(bestId);
+      }
+
+      if (!prefersReducedMotion && Math.abs(smoothedVel) > 4) {
+        rafId = requestAnimationFrame(updateScrollEffects);
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(updateScrollEffects);
+      }
+    };
+
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    updateScrollEffects(performance.now());
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
   }, []);
 
+  const jumpToField = (index: number) => {
+    cardRefs.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  // Interactive 3D micro-tilt & cursor spotlight layered cleanly inside scroll wrapper
+  const handleCardPointerMove = (index: number, e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const tiltEl = tiltRefs.current[index];
+    if (!tiltEl) return;
+
+    const rect = tiltEl.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+    const ry = (e.clientY - rect.top) / Math.max(rect.height, 1);
+
+    const rotY = (rx - 0.5) * 6;
+    const rotX = (0.5 - ry) * 5;
+    tiltEl.style.transform = `perspective(1000px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translate3d(0, -2px, 0)`;
+
+    const pSpot = pointerSpotRefs.current[index];
+    if (pSpot) {
+      const px = (rx - 0.5) * rect.width * 0.7;
+      const py = (ry - 0.5) * rect.height * 0.7;
+      pSpot.style.opacity = '1';
+      pSpot.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+    }
+  };
+
+  const handleCardPointerLeave = (index: number) => {
+    const tiltEl = tiltRefs.current[index];
+    if (tiltEl) {
+      tiltEl.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translate3d(0, 0, 0)';
+    }
+    const pSpot = pointerSpotRefs.current[index];
+    if (pSpot) {
+      pSpot.style.opacity = '0';
+    }
+  };
+
   return (
-    <section id="section-domains" className="py-24 sm:py-32 px-4 sm:px-8 md:px-16 relative overflow-hidden bg-[#0a0c0c] border-t border-b border-white/5">
-      {/* Matrix Background with Decreased Delicate Glow */}
+    <section
+      ref={sectionRef}
+      id="section-domains"
+      className="py-24 sm:py-32 px-4 sm:px-8 md:px-16 relative overflow-x-clip bg-[#0a0c0c] border-t border-b border-white/5"
+    >
+      {/* Matrix Background with Scroll Parallax */}
       <MatrixBackground glowOpacity="subtle" />
 
-      <div className="max-w-[1200px] mx-auto relative z-10 [perspective:1400px]">
-        {/* Section Header */}
-        <div className="mb-16 sm:mb-20">
+      <div className="max-w-[1200px] mx-auto relative z-10">
+        {/* Section Header with Scroll Reveal */}
+        <div ref={headerRef} className="mb-10 sm:mb-16 will-change-transform">
           <div className="flex items-center gap-2 font-technical text-[12px] text-[#dfff00] tracking-widest uppercase mb-3">
             <span className="w-2.5 h-2.5 bg-[#dfff00] inline-block"></span>
             <span>[ WHAT_I_DO // SPECIALIZED_FIELDS ]</span>
           </div>
-          
-          <h2 className="font-display text-[36px] sm:text-[48px] md:text-[60px] text-white uppercase font-black tracking-tight leading-[0.95]">
+
+          <h2 className="font-display text-[34px] sm:text-[48px] md:text-[60px] text-white uppercase font-black tracking-tight leading-[0.95]">
             Engineering Disciplines
           </h2>
         </div>
 
-        {/* Vertical Scrolled Fields Sequence with Zoom-Into-Screen Transition */}
-        <div className="flex flex-col gap-10 sm:gap-14">
-          {FIELDS.map((field, index) => {
-            const isVisible = visibleFieldIds.has(field.id);
-            const isActive = activeFieldId === field.id;
-
+        {/* Mobile Quick-Jump Domain Selector (< md, zero numbers) */}
+        <div className="flex md:hidden items-center gap-1.5 mb-6 p-1.5 bg-[#141616] border border-white/10 rounded-sm overflow-x-auto">
+          {FIELDS.map((field, idx) => {
+            const isCurrent = activeFieldId === field.id;
             return (
-              <div
+              <button
                 key={field.id}
-                ref={el => {
-                  fieldRefs.current[index] = el;
-                }}
-                data-field-id={field.id}
-                style={{
-                  transformStyle: 'preserve-3d',
-                  transition: 'transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.75s ease-out, filter 0.75s ease-out, border-color 0.4s ease'
-                }}
-                className={`relative rounded-md p-6 sm:p-10 md:p-12 glass-panel border transform-gpu ${
-                  isVisible
-                    ? 'opacity-100 scale-100 translate-y-0 filter-none [transform:rotateX(0deg)_translateZ(0px)]'
-                    : 'opacity-20 scale-[0.88] translate-y-16 blur-[3px] [transform:rotateX(7deg)_translateZ(-80px)]'
-                } ${
-                  isActive
-                    ? 'border-[#dfff00] bg-[#141616]/95 ring-1 ring-[#dfff00]/40'
-                    : 'border-white/10 bg-[#101212]/75 hover:border-white/20'
+                type="button"
+                onClick={() => jumpToField(idx)}
+                className={`flex-1 font-technical text-[10px] uppercase tracking-wider px-2.5 py-1.5 rounded-xs transition-all cursor-pointer whitespace-nowrap ${
+                  isCurrent
+                    ? 'bg-[#dfff00] text-[#121414] font-bold'
+                    : 'bg-[#1a1c1c] text-white/60 hover:text-white'
                 }`}
               >
-                {/* Active Indicator Top Stripe */}
-                <div
-                  className={`absolute top-0 left-0 h-[2px] transition-all duration-500 ${
-                    isActive ? 'w-full bg-[#dfff00]' : 'w-12 bg-white/20'
-                  }`}
-                ></div>
-
-                {/* Tag & Index */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm border border-white/10 bg-[#161818] font-technical text-[11px] sm:text-[12px] text-[#dfff00] uppercase tracking-widest font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]"></span>
-                    <span>{field.tag}</span>
-                  </div>
-
-                  <span className="font-technical text-[12px] text-white/40 tracking-widest font-mono">
-                    0{index + 1} / 0{FIELDS.length}
-                  </span>
-                </div>
-
-                {/* Title */}
-                <h3 className="font-display text-[28px] sm:text-[40px] md:text-[46px] font-black text-white uppercase tracking-tight leading-tight mb-2">
-                  {field.name}
-                </h3>
-
-                {/* Subtitle */}
-                <h4 className="font-mono text-[14px] sm:text-[16px] text-[#00f0ff] font-semibold mb-6 tracking-wide">
-                  {field.subtitle}
-                </h4>
-
-                {/* Description */}
-                <p className="text-[15px] sm:text-[17px] md:text-[18px] text-[#c6c9ab] leading-relaxed max-w-4xl border-l-2 border-[#dfff00] pl-5 sm:pl-6 bg-gradient-to-r from-[#dfff00]/5 to-transparent py-2.5">
-                  {field.description}
-                </p>
-
-                {/* Corner Accent */}
-                <div
-                  className={`absolute bottom-0 right-0 w-8 h-8 border-b border-r transition-colors m-3 pointer-events-none ${
-                    isActive ? 'border-[#dfff00]' : 'border-white/10'
-                  }`}
-                ></div>
-              </div>
+                {field.shortLabel}
+              </button>
             );
           })}
+        </div>
+
+        {/* Disciplines Sequence with Clean Vertical Progress Line + Dynamic 3D Cards */}
+        <div className="relative flex gap-6 md:gap-10">
+          {/* Continuous Vertical Scroll Progress Line (Desktop/Tablet, no diamonds or numbers) */}
+          <div className="hidden md:flex flex-col items-center pt-4 pb-4 shrink-0 w-6">
+            <div className="relative w-[2px] h-full bg-white/10 rounded-full overflow-hidden">
+              <div
+                ref={railFillRef}
+                className="w-full h-full bg-gradient-to-b from-[#dfff00] via-[#dfff00] to-[#00f0ff] origin-top will-change-transform"
+                style={{ transform: 'scaleY(0)' }}
+              />
+            </div>
+          </div>
+
+          {/* Cards Stack */}
+          <div className="flex-1 flex flex-col gap-10 sm:gap-12">
+            {FIELDS.map((field, index) => {
+              const isActive = activeFieldId === field.id;
+
+              return (
+                <div
+                  key={field.id}
+                  ref={el => {
+                    cardRefs.current[index] = el;
+                  }}
+                  data-field-id={field.id}
+                  onClick={() => jumpToField(index)}
+                  onPointerMove={e => handleCardPointerMove(index, e)}
+                  onPointerLeave={() => handleCardPointerLeave(index)}
+                  className="transform-gpu will-change-transform cursor-pointer"
+                >
+                  <div
+                    ref={el => {
+                      tiltRefs.current[index] = el;
+                    }}
+                    className={`relative rounded-md p-6 sm:p-10 md:p-12 glass-panel border overflow-hidden transform-gpu will-change-transform transition-[border-color,background-color,box-shadow,transform] duration-300 ease-out ${
+                      isActive
+                        ? 'border-[#dfff00] bg-[#141616]/95 ring-1 ring-[#dfff00]/40 shadow-[0_20px_50px_rgba(0,0,0,0.55)]'
+                        : 'border-white/10 bg-[#101212]/75 hover:border-white/25'
+                    }`}
+                  >
+                    {/* Dynamic Scroll-Swept Internal Energy Spotlight */}
+                    <div
+                      ref={el => {
+                        spotRefs.current[index] = el;
+                      }}
+                      className="absolute -top-24 left-1/3 w-72 h-72 rounded-full bg-radial from-[#dfff00]/16 via-[#00f0ff]/6 to-transparent blur-2xl pointer-events-none will-change-transform"
+                      style={{ opacity: 0 }}
+                    />
+
+                    {/* Cursor-Following Radial Spotlight */}
+                    <div
+                      ref={el => {
+                        pointerSpotRefs.current[index] = el;
+                      }}
+                      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-radial from-[#dfff00]/12 via-[#00f0ff]/5 to-transparent blur-2xl pointer-events-none transition-opacity duration-300 will-change-transform"
+                      style={{ opacity: 0 }}
+                    />
+
+                    {/* Diagonal Scroll-Driven Specular Sheen */}
+                    <div
+                      ref={el => {
+                        sheenRefs.current[index] = el;
+                      }}
+                      className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none will-change-transform"
+                      style={{ opacity: 0 }}
+                    />
+
+                    {/* Continuous Scroll-Linked Top Highlight Bar */}
+                    <div
+                      ref={el => {
+                        topBarRefs.current[index] = el;
+                      }}
+                      className={`absolute top-0 left-0 right-0 h-[2px] origin-left will-change-transform transition-colors duration-300 ${
+                        isActive ? 'bg-[#dfff00]' : 'bg-white/25'
+                      }`}
+                      style={{ transform: 'scaleX(0.15)' }}
+                    />
+
+                    {/* Tag & Kinetic Focus Indicator (zero numbers) */}
+                    <div
+                      ref={el => {
+                        tagRefs.current[index] = el;
+                      }}
+                      className="relative z-10 flex items-center justify-between mb-4 gap-2 flex-wrap will-change-transform"
+                    >
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm border border-white/10 bg-[#161818] font-technical text-[11px] sm:text-[12px] text-[#dfff00] uppercase tracking-widest font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]"></span>
+                        <span>{field.tag}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1" aria-hidden="true">
+                        <span className={`w-1.5 h-3 transition-all duration-300 ${isActive ? 'bg-[#dfff00] h-4' : 'bg-white/20'}`} />
+                        <span className={`w-1.5 h-2 transition-all duration-300 ${isActive ? 'bg-[#00f0ff] h-3' : 'bg-white/15'}`} />
+                        <span className={`w-1.5 h-3 transition-all duration-300 ${isActive ? 'bg-[#dfff00] h-5' : 'bg-white/20'}`} />
+                      </div>
+                    </div>
+
+                    {/* Title */}
+                    <h3
+                      ref={el => {
+                        titleRefs.current[index] = el;
+                      }}
+                      className="relative z-10 font-display text-[26px] sm:text-[40px] md:text-[46px] font-black text-white uppercase tracking-tight leading-tight mb-2 will-change-transform"
+                    >
+                      {field.name}
+                    </h3>
+
+                    {/* Subtitle */}
+                    <h4
+                      ref={el => {
+                        subtitleRefs.current[index] = el;
+                      }}
+                      className="relative z-10 font-mono text-[14px] sm:text-[16px] text-[#00f0ff] font-semibold mb-6 tracking-wide will-change-transform"
+                    >
+                      {field.subtitle}
+                    </h4>
+
+                    {/* Description */}
+                    <p
+                      ref={el => {
+                        descRefs.current[index] = el;
+                      }}
+                      className="relative z-10 text-[15px] sm:text-[17px] md:text-[18px] text-[#c6c9ab] leading-relaxed max-w-4xl border-l-2 border-[#dfff00] pl-5 sm:pl-6 bg-gradient-to-r from-[#dfff00]/5 to-transparent py-2.5 will-change-transform"
+                    >
+                      {field.description}
+                    </p>
+
+                    {/* Animated Corner Accent Brackets */}
+                    <div
+                      className={`absolute bottom-0 right-0 w-8 h-8 border-b border-r transition-all duration-300 m-3 pointer-events-none ${
+                        isActive ? 'border-[#dfff00] scale-110' : 'border-white/10 scale-95'
+                      }`}
+                    ></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

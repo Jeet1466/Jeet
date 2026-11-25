@@ -1,11 +1,82 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../data/store';
-import { Github, Linkedin, Twitter, Briefcase, Code, Shield, FileText } from 'lucide-react';
+import { Github, Linkedin, Twitter, Briefcase } from 'lucide-react';
 import { MatrixBackground } from './MatrixBackground';
+import { clamp, smootherstep } from '../utils/math';
 
 export const Footer: React.FC = () => {
   const { config } = useApp();
   const [docModal, setDocModal] = useState<string | null>(null);
+  const footerRef = useRef<HTMLElement>(null);
+  const topLineRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const brandRef = useRef<HTMLDivElement>(null);
+  const dirRef = useRef<HTMLDivElement>(null);
+  const netRef = useRef<HTMLDivElement>(null);
+  const legalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
+      if (!footerRef.current || !contentRef.current) return;
+      if (prefersReducedMotion) {
+        contentRef.current.style.opacity = '1';
+        contentRef.current.style.transform = 'none';
+        if (topLineRef.current) topLineRef.current.style.transform = 'scaleX(1)';
+        [brandRef, dirRef, netRef, legalRef].forEach(r => {
+          if (r.current) {
+            r.current.style.opacity = '1';
+            r.current.style.transform = 'none';
+          }
+        });
+        return;
+      }
+
+      const rect = footerRef.current.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const enter = smootherstep(clamp((vh - rect.top) / (vh * 0.6), 0, 1));
+      const rotX = (1 - enter) * 7;
+
+      contentRef.current.style.opacity = (0.25 + 0.75 * enter).toFixed(3);
+      contentRef.current.style.transform = `perspective(1200px) translate3d(0, ${((1 - enter) * 30).toFixed(2)}px, 0) rotateX(${rotX.toFixed(2)}deg)`;
+
+      if (topLineRef.current) {
+        topLineRef.current.style.transform = `scaleX(${Math.max(0.08, enter).toFixed(3)})`;
+      }
+
+      const stagger = (el: HTMLDivElement | null, start: number, xOffset: number) => {
+        if (!el) return;
+        const t = smootherstep(clamp((enter - start) / (1 - start), 0, 1));
+        el.style.opacity = t.toFixed(3);
+        el.style.transform = `translate3d(${((1 - t) * xOffset).toFixed(2)}px, ${((1 - t) * 20).toFixed(2)}px, 0)`;
+      };
+
+      stagger(brandRef.current, 0.05, -20);
+      stagger(dirRef.current, 0.16, 0);
+      stagger(netRef.current, 0.24, 20);
+      stagger(legalRef.current, 0.34, 0);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
 
   const scrollTo = (id: string) => {
     const el = document.getElementById(id);
@@ -13,14 +84,21 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="bg-[#0d0f0f] border-t border-[#dfff00]/20 relative z-10 pt-16 pb-12 overflow-hidden">
-      {/* Matrix Background with Decreased Subtle Glow */}
+    <footer ref={footerRef} className="bg-[#0d0f0f] border-t border-white/10 relative z-10 pt-16 pb-12 overflow-hidden">
+      {/* Scroll-driven top border trace */}
+      <div
+        ref={topLineRef}
+        className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#dfff00] via-[#00f0ff] to-[#dfff00] origin-left z-20 will-change-transform"
+        style={{ transform: 'scaleX(0.1)' }}
+      />
+
+      {/* Matrix Background with Scroll Parallax */}
       <MatrixBackground glowOpacity="subtle" />
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-16 relative z-10">
+      <div ref={contentRef} className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-16 relative z-10 transform-gpu will-change-transform">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 border-b border-white/10 pb-12">
           {/* Brand Info */}
-          <div className="md:col-span-2">
+          <div ref={brandRef} className="md:col-span-2 will-change-transform">
             <div className="font-display text-[26px] text-[#dfff00] tracking-tighter uppercase font-bold mb-4">
               Jeet Patel
             </div>
@@ -30,7 +108,7 @@ export const Footer: React.FC = () => {
           </div>
 
           {/* Directory Links */}
-          <div>
+          <div ref={dirRef} className="will-change-transform">
             <h4 className="font-technical text-[12px] text-white uppercase tracking-widest mb-6 font-bold">
               Directory
             </h4>
@@ -54,7 +132,7 @@ export const Footer: React.FC = () => {
           </div>
 
           {/* Network Links */}
-          <div>
+          <div ref={netRef} className="will-change-transform">
             <h4 className="font-technical text-[12px] text-white uppercase tracking-widest mb-6 font-bold">
               Network
             </h4>
@@ -104,11 +182,11 @@ export const Footer: React.FC = () => {
         </div>
 
         {/* Bottom Ticker & Legal Bar */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 font-technical text-[10px] uppercase text-[#c6c9ab]/60 tracking-widest">
+        <div ref={legalRef} className="flex flex-col md:flex-row justify-between items-center gap-4 font-technical text-[10px] uppercase text-[#c6c9ab]/60 tracking-widest will-change-transform">
           <div>
             © 2026 ALL_RIGHTS_RESERVED.
           </div>
-          <div className="flex gap-6">
+          <div className="flex flex-wrap justify-center gap-6">
             <button
               onClick={() => setDocModal(`Privacy Protocol:
 

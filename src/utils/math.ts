@@ -11,6 +11,11 @@ export function easeInOutCubic(x: number): number {
   return clamped < 0.5 ? 4 * clamped * clamped * clamped : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
 }
 
+export function smootherstep(x: number): number {
+  const t = clamp(x, 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
 export function calculateScrollProgress(
   scrolledDistance: number,
   trackHeight: number,

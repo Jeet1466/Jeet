@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useApp } from '../data/store';
 import { KineticDesktop3D } from './KineticDesktop3D';
-import { ArrowDown } from 'lucide-react';
-import { smoothDampWithSpeedLimit, calculateScrollProgress } from '../utils/math';
+import { calculateScrollProgress, smoothDampWithSpeedLimit } from '../utils/math';
 
 export const KineticScrollHero: React.FC = () => {
   const { config } = useApp();
@@ -12,7 +11,6 @@ export const KineticScrollHero: React.FC = () => {
   const [visualProgress, setVisualProgress] = useState(0);
   const visualProgressRef = useRef(0);
   const targetProgressRef = useRef(0);
-  const isTransitioningRef = useRef(false);
 
   // Typewriter effect for architect roles
   const roles = config.titleRoles || ['MScIT Student.', 'Engineer.', 'Researcher.', 'System Architect.'];
@@ -23,13 +21,14 @@ export const KineticScrollHero: React.FC = () => {
   useEffect(() => {
     const fullText = roles[roleIndex % roles.length];
     const typeSpeed = isDeleting ? 40 : 85;
+    let pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
     const timer = setTimeout(() => {
       if (!isDeleting) {
         if (currentText.length < fullText.length) {
           setCurrentText(fullText.substring(0, currentText.length + 1));
         } else {
-          setTimeout(() => setIsDeleting(true), 2000);
+          pauseTimer = setTimeout(() => setIsDeleting(true), 2000);
         }
       } else {
         if (currentText.length > 0) {
@@ -41,11 +40,13 @@ export const KineticScrollHero: React.FC = () => {
       }
     }, typeSpeed);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (pauseTimer) clearTimeout(pauseTimer);
+    };
   }, [currentText, isDeleting, roleIndex, roles]);
 
-  // HIGH-PERFORMANCE RESPONSIVE ANIMATION LOOP:
-  // Smoothly drives visual camera zoom in direct synchronization with user scroll
+  // Original smooth responsive scroll-to-3D animation loop
   useEffect(() => {
     let animId: number;
     let lastTime = performance.now();
@@ -59,12 +60,10 @@ export const KineticScrollHero: React.FC = () => {
       const target = targetProgressRef.current;
       const diff = target - current;
 
-      if (Math.abs(diff) > 0.002) {
-        // Fast, buttery smooth damping (factor 18) for ultra-responsive tracking with zero lag
-        const next = current + diff * (1 - Math.exp(-18 * dt));
+      if (Math.abs(diff) > 0.0015) {
+        const next = smoothDampWithSpeedLimit(current, target, 8.0, 0.75, dt);
         visualProgressRef.current = next;
 
-        // Only trigger React state update if change is visually noticeable or crosses threshold
         const crossedThreshold =
           (current < 0.15 && next >= 0.15) ||
           (current >= 0.15 && next < 0.15) ||
@@ -75,14 +74,10 @@ export const KineticScrollHero: React.FC = () => {
           lastRenderedProgress = next;
           setVisualProgress(next);
         }
-        isTransitioningRef.current = true;
       } else if (current !== target) {
         visualProgressRef.current = target;
         lastRenderedProgress = target;
         setVisualProgress(target);
-        isTransitioningRef.current = false;
-      } else {
-        isTransitioningRef.current = false;
       }
 
       animId = requestAnimationFrame(loop);
@@ -97,8 +92,7 @@ export const KineticScrollHero: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  // Natural Page Scroll Listener:
-  // As the user scrolls down through the 220vh track, camera dives smoothly into the center screen!
+  // Natural Page Scroll Listener
   useEffect(() => {
     const onScroll = () => {
       const track = heroTrackRef.current;
@@ -107,13 +101,16 @@ export const KineticScrollHero: React.FC = () => {
       const scrolledDistance = -rect.top;
       const trackHeight = track.offsetHeight;
       const viewportHeight = window.innerHeight;
-      const progress = calculateScrollProgress(scrolledDistance, trackHeight, viewportHeight);
-      targetProgressRef.current = progress;
+      targetProgressRef.current = calculateScrollProgress(scrolledDistance, trackHeight, viewportHeight);
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   // Touch & Keyboard handlers
@@ -129,14 +126,11 @@ export const KineticScrollHero: React.FC = () => {
       const deltaY = touchStartY - touchEndY;
       const scrollY = window.scrollY;
 
-      if (scrollY <= 10) {
-        // Swiping up (scrolling down into monitor)
-        if (deltaY > 35) {
-          const track = heroTrackRef.current;
-          if (track) {
-            const targetY = track.offsetTop + track.offsetHeight - window.innerHeight;
-            window.scrollTo({ top: targetY, behavior: 'smooth' });
-          }
+      if (scrollY <= 10 && deltaY > 35) {
+        const track = heroTrackRef.current;
+        if (track) {
+          const targetY = track.offsetTop + track.offsetHeight - window.innerHeight;
+          window.scrollTo({ top: targetY, behavior: 'smooth' });
         }
       }
     };
@@ -180,62 +174,54 @@ export const KineticScrollHero: React.FC = () => {
   const isInsideScreen = visualProgress >= 0.82;
 
   return (
-    <div ref={heroTrackRef} className="relative w-full h-[220vh]">
+    <div ref={heroTrackRef} className="relative w-full h-[200vh] sm:h-[220vh]">
       {/* ======================================================== */}
       {/* 1. STICKY FULLSCREEN 3D KINETIC STAGE & MONITOR PORTAL */}
-      {/* Scrolling through the 220vh track dives the 3D camera into the monitor! */}
       {/* ======================================================== */}
-      <div className="sticky top-0 w-full h-screen overflow-hidden bg-[#0a0c0c]">
+      <div className="sticky top-0 w-full h-[100dvh] overflow-hidden bg-[#0a0c0c]">
         {/* Three.js Scene: 3D Coder Room Battlestation, camera zoom driven by visualProgress */}
         <KineticDesktop3D
           className="w-full h-full"
+          scrollProgressRef={visualProgressRef}
           scrollProgress={visualProgress}
         />
 
-        {/* Initial Screen Prompt HUD (Only visible on wide 3D view) */}
+        {/* Name + Typewriter HUD: Top-Left with padding on Mobile, Vertically Centered on Desktop */}
         <div
-          className={`absolute inset-0 pointer-events-none transition-opacity duration-400 ease-out z-20 flex flex-col justify-between p-4 sm:p-8 md:p-12 ${
+          className={`absolute inset-0 pointer-events-none transition-opacity duration-400 ease-out z-20 flex items-start pt-24 sm:items-center sm:pt-0 px-5 sm:px-8 md:px-12 lg:px-16 ${
             visualProgress > 0.15 ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
-          {/* Top Stage Header */}
-          <div className="pt-28 sm:pt-36 md:pt-44 max-w-xl">
-            <h1 className="font-display text-[38px] sm:text-[54px] md:text-[68px] text-white uppercase font-black leading-[0.92] tracking-tighter drop-shadow-2xl">
+          <div className="max-w-[calc(100%-8rem)] sm:max-w-xl md:max-w-2xl">
+            <h1 className="font-display text-[clamp(1.85rem,6.5vw,4.5rem)] text-white uppercase font-black leading-[0.94] tracking-tighter drop-shadow-2xl text-balance">
               {config.ownerName || 'Jeet Patel'}
               <br />
-              <span className="text-[#dfff00] opacity-95 inline-block text-[32px] sm:text-[46px] md:text-[58px]">
+              <span className="text-[#dfff00] opacity-95 inline-block text-[clamp(1.35rem,4.8vw,3.75rem)] min-h-[1.18em]">
                 {currentText}
+                <span className="typewriter-cursor"></span>
               </span>
-              <span className="typewriter-cursor"></span>
             </h1>
-
-            {/* Direct Enter Portfolio Button */}
-            <div className="mt-7 pointer-events-auto flex items-center gap-4">
-              <button
-                onClick={() => {
-                  const track = heroTrackRef.current;
-                  if (track) {
-                    const targetY = track.offsetTop + track.offsetHeight - window.innerHeight;
-                    window.scrollTo({ top: targetY, behavior: 'smooth' });
-                  } else {
-                    targetProgressRef.current = 1.0;
-                  }
-                }}
-                className="bg-[#dfff00] text-[#121414] font-technical text-[12px] py-3.5 px-7 rounded-sm kinetic-hover uppercase tracking-widest font-bold flex items-center gap-2 shadow-[0_0_18px_rgba(223,255,0,0.35)] cursor-pointer transition-transform active:scale-95"
-              >
-                <span>Enter Portfolio</span>
-                <ArrowDown className="w-4 h-4" />
-              </button>
-            </div>
           </div>
+        </div>
+
+        {/* Clean Bottom Scroll Down Text on 3D Stage */}
+        <div
+          className={`absolute bottom-5 sm:bottom-7 inset-x-0 z-20 pointer-events-none flex flex-col items-center gap-2 transition-opacity duration-300 ${
+            visualProgress > 0.15 ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          <span className="font-technical text-[10px] sm:text-[11px] text-white/65 uppercase tracking-[0.25em]">
+            Scroll Down
+          </span>
+          <div className="w-12 h-[1px] bg-gradient-to-r from-transparent via-[#dfff00]/65 to-transparent" />
         </div>
 
         {/* ======================================================== */}
         {/* 2. THE SCREEN BECOMES THE USER'S SCREEN OVERLAY */}
-        {/* As camera completes zoom into center monitor, this overlay seamlessly fades in */}
         {/* ======================================================== */}
         <div
-          className={`absolute inset-0 z-30 transition-opacity duration-300 ${
+          aria-hidden={!isInsideScreen}
+          className={`absolute inset-0 z-30 transition-opacity duration-300 overflow-y-auto ${
             isInsideScreen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
           style={{
@@ -244,63 +230,31 @@ export const KineticScrollHero: React.FC = () => {
           }}
         >
           {/* Monitor Screen Core: Portfolio Bio & Headline */}
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-8 md:px-16 pt-24 pb-8 flex flex-col justify-center h-full">
+          <div className="max-w-[1400px] mx-auto px-5 sm:px-8 md:px-12 lg:px-16 pt-20 sm:pt-24 pb-8 min-h-full flex flex-col justify-center">
             <div className="max-w-4xl">
-              {/* Live System Status Pill */}
-              {/* <div className="inline-flex items-center gap-2 px-3 py-1 mb-5 border border-white/10 rounded-full bg-[#1e2020]/70 backdrop-blur-sm">
-                <div className="w-2 h-2 rounded-full bg-[#dfff00] shadow-[0_0_8px_#dfff00]"></div>
-                <span className="font-technical text-[10px] md:text-[11px] text-[#c6c9ab] uppercase tracking-widest font-semibold">
-                  LIVE SYSTEM STATUS: {config.systemStatus || 'OPTIMAL'}
-                </span>
-              </div> */}
-
               {/* Primary Name & Typewriter */}
-              <h2 className="font-display text-[44px] sm:text-[62px] md:text-[80px] text-white uppercase leading-[0.92] tracking-tighter mb-6 font-black">
+              <h2 className="font-display text-[clamp(2.15rem,6.6vw,5rem)] text-white uppercase leading-[0.94] tracking-tighter mb-5 sm:mb-6 font-black text-balance">
                 {config.ownerName || 'Jeet Patel'}
                 <br />
-                <span className="text-[#dfff00] opacity-95 inline-block text-[36px] sm:text-[50px] md:text-[64px]">
+                <span className="text-[#dfff00] opacity-95 inline-block text-[clamp(1.6rem,5vw,4rem)] min-h-[1.18em]">
                   {currentText}
+                  <span className="typewriter-cursor"></span>
                 </span>
-                <span className="typewriter-cursor"></span>
               </h2>
 
-              {/* Data Document Badge */}
-              <div className=" mb-8">
-                <div className="font-technical text-[13px] md:text-[14px] text-[#dfff00] font-bold mb-1 tracking-wider">
+              {/* Data Document Bio */}
+              <div className="mb-6 sm:mb-8 max-w-3xl">
+                <div className="font-technical text-[12px] sm:text-[13px] md:text-[14px] text-[#dfff00] font-bold mb-1.5 tracking-wider">
                   {'{ DATA:ABOUT_ME }'}
                 </div>
-                <div className="text-[15px] md:text-[17px] text-[#c6c9ab] leading-relaxed border-l-2 border-[#dfff00] pl-5 py-2.5 bg-gradient-to-r from-[#333535]/30 to-transparent">
+                <div className="text-[clamp(0.875rem,1.55vw,1.0625rem)] text-[#c6c9ab] leading-relaxed border-l-2 border-[#dfff00] pl-4 sm:pl-5 py-2.5 bg-gradient-to-r from-[#333535]/30 to-transparent">
                   {
                     "I'm an Integrated M.Sc. IT student at Surat, Learning about technology, software development, and problem-solving. I enjoy exploring Web Development, AI/ML, and Cybersecurity while building practical projects and continuously expanding my skills. I'm driven by curiosity, a love for learning, and the ambition to turn ideas into meaningful solutions."}
                 </div>
               </div>
 
-              {/* Action Buttons inside Monitor Screen */}
-              <div className="flex flex-wrap gap-4 items-center">
-                <button
-                  onClick={() => {
-                    const el = document.getElementById('section-domains');
-                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="bg-[#dfff00] text-[#121414] font-technical text-[12px] py-3.5 px-8 rounded-sm kinetic-hover uppercase tracking-widest font-bold flex items-center gap-2 cursor-pointer transition-transform hover:brightness-105 active:scale-95"
-                >
-                  <span>Domains </span>
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-
-                <button
-                  onClick={() => {
-                    targetProgressRef.current = 0.0;
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="border border-white/20 hover:border-[#dfff00] text-[#e2e2e2] hover:text-[#dfff00] font-technical text-[12px] py-3.5 px-6 rounded-sm uppercase tracking-widest font-semibold flex items-center gap-2 transition-all cursor-pointer"
-                >
-                  <span>Back to 3D Room ↑</span>
-                </button>
-
-                <div className="inline-flex items-center gap-2 px-3 py-2 text-[11px] font-technical text-[#dfff00]/70">
-                  <span>▼ SCROLL DOWN FOR PERFORMANCE MODULES</span>
-                </div>
+              <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-technical text-[#dfff00]/70 uppercase tracking-[0.2em]">
+                <span>▼ SCROLL DOWN FOR PERFORMANCE MODULES</span>
               </div>
             </div>
           </div>

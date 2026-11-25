@@ -1,17 +1,50 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useApp } from '../data/store';
 import { ProjectCategory } from '../types';
-import { ExternalLink, Github, Layers, ArrowRight, ArrowLeft, Star, GitFork } from 'lucide-react';
+import { ExternalLink, Github, Layers, ArrowRight, ArrowLeft, Star } from 'lucide-react';
 import { MatrixBackground } from './MatrixBackground';
 import { GITHUB_LANGUAGE_COLORS } from './AdminPanel';
+import { clamp, lerp, smootherstep } from '../utils/math';
 
 export const ProjectsSection: React.FC = () => {
   const { projects } = useApp();
   const [filter, setFilter] = useState<'ALL' | ProjectCategory>('ALL');
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [progressPct, setProgressPct] = useState(0);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const tiltRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const sheenRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cursorSpotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const imageRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const metricsRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mobileCardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mobileImageRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const mobileBarRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mobileSpotRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const targetProgressRef = useRef(0);
+  const visualProgressRef = useRef(0);
+  const velocityRef = useRef(0);
+  const activeIndexRef = useRef(0);
+  const lastPctRef = useRef(-1);
+
+  // Track responsive breakpoint (Desktop horizontal rail vs Mobile full-height vertical stack)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsDesktop(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Filter only projects that are selected by admin
   const filteredProjects = useMemo(() => {
@@ -25,38 +58,281 @@ export const ProjectsSection: React.FC = () => {
 
   const totalCards = filteredProjects.length;
 
-  // Track vertical page scroll to translate horizontally
+  // Apply 60fps tight-gap horizontal coverflow + 3D Z-depth + velocity lean + multi-layer parallax (Desktop)
+  const applyDesktopVisuals = useCallback(
+    (p: number, velocity: number, reducedMotion: boolean) => {
+      if (trackRef.current && totalCards > 0) {
+        const vw = window.innerWidth || 1280;
+        const firstSlide = slideRefs.current[0];
+        const lastSlide = slideRefs.current[totalCards - 1];
+        if (firstSlide && lastSlide) {
+          const firstCenter = firstSlide.offsetLeft + firstSlide.offsetWidth * 0.5;
+          const lastCenter = lastSlide.offsetLeft + lastSlide.offsetWidth * 0.5;
+          const currentCenter = lerp(firstCenter, lastCenter, clamp(p, 0, 1));
+          const shiftX = vw * 0.5 - currentCenter;
+          trackRef.current.style.transform = `translate3d(${shiftX.toFixed(2)}px, 0, 0)`;
+        }
+      }
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${clamp(p, 0, 1).toFixed(4)})`;
+      }
+
+      const pct = Math.round(clamp(p, 0, 1) * 100);
+      if (pct !== lastPctRef.current) {
+        lastPctRef.current = pct;
+        setProgressPct(pct);
+      }
+
+      const virtualIdx = p * Math.max(0, totalCards - 1);
+      const nearest = totalCards > 0 ? Math.min(totalCards - 1, Math.round(virtualIdx)) : 0;
+      if (nearest !== activeIndexRef.current) {
+        activeIndexRef.current = nearest;
+        setActiveIndex(nearest);
+      }
+
+      const velLean = reducedMotion ? 0 : clamp(velocity * 18, -5.5, 5.5);
+
+      for (let i = 0; i < totalCards; i++) {
+        const card = cardRefs.current[i];
+        if (!card) continue;
+
+        const offset = virtualIdx - i;
+        const absDist = Math.min(1.4, Math.abs(offset));
+        const focus = Math.max(0, 1 - absDist);
+
+        if (reducedMotion) {
+          card.style.transform = 'none';
+          card.style.opacity = absDist < 0.6 ? '1' : '0.5';
+        } else {
+          // Tighter scale dropoff so neighboring cards stay close & connected
+          const scale = Math.max(0.91, 1 - absDist * 0.085);
+          const rotateY = clamp(-offset * 11 - velLean * 1.4, -18, 18);
+          const skewX = clamp(-velLean * 0.65, -3.2, 3.2);
+          const translateY = absDist * 14;
+          const translateZ = -absDist * 75;
+          const opacity = Math.max(0.42, 1 - absDist * 0.52);
+
+          card.style.opacity = opacity.toFixed(3);
+          card.style.transform = `perspective(1400px) translate3d(0, ${translateY.toFixed(2)}px, ${translateZ.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) skewX(${skewX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        }
+
+        const sheen = sheenRefs.current[i];
+        if (sheen && !reducedMotion) {
+          const sweepX = -100 + (1 - offset) * 95;
+          sheen.style.opacity = (focus * 0.35).toFixed(3);
+          sheen.style.transform = `translate3d(${sweepX.toFixed(1)}%, 0, 0) skewX(-22deg)`;
+        }
+
+        const img = imageRefs.current[i];
+        if (img && !reducedMotion) {
+          const imgParallax = clamp(offset * 34, -38, 38);
+          const imgScale = 1.15 - absDist * 0.04;
+          img.style.transform = `translate3d(${imgParallax.toFixed(2)}px, 0, 0) scale(${imgScale.toFixed(3)})`;
+        }
+
+        const metrics = metricsRefs.current[i];
+        if (metrics && !reducedMotion) {
+          const mShift = clamp(offset * -14, -18, 18);
+          metrics.style.transform = `translate3d(${mShift.toFixed(2)}px, 0, 0)`;
+        }
+      }
+    },
+    [totalCards]
+  );
+
+  // Desktop scroll listener & 60fps damped RAF loop
   useEffect(() => {
+    if (!isDesktop) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     const handleScroll = () => {
       const container = containerRef.current;
       if (!container) return;
 
       const rect = container.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
       const containerTop = -rect.top;
-      const totalScrollable = container.offsetHeight - window.innerHeight;
+      const totalScrollable = container.offsetHeight - vh;
+
+      if (headerRef.current) {
+        const enterT = smootherstep(clamp((vh - rect.top) / (vh * 0.45), 0, 1));
+        if (prefersReducedMotion) {
+          headerRef.current.style.opacity = '1';
+          headerRef.current.style.transform = 'none';
+        } else {
+          headerRef.current.style.opacity = String(0.25 + 0.75 * enterT);
+          headerRef.current.style.transform = `translate3d(0, ${((1 - enterT) * 24).toFixed(2)}px, 0)`;
+        }
+      }
 
       if (totalScrollable <= 0) {
-        setScrollProgress(0);
-        setActiveIndex(0);
+        targetProgressRef.current = 0;
         return;
       }
 
-      const progress = Math.max(0, Math.min(1, containerTop / totalScrollable));
-      setScrollProgress(progress);
+      targetProgressRef.current = clamp(containerTop / totalScrollable, 0, 1);
+    };
 
-      if (totalCards > 0) {
-        const targetIdx = Math.min(totalCards - 1, Math.round(progress * (totalCards - 1)));
-        setActiveIndex(targetIdx);
-      }
+    const handleResize = () => {
+      handleScroll();
+      applyDesktopVisuals(visualProgressRef.current, velocityRef.current, prefersReducedMotion);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
     handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [totalCards]);
+
+    let animId = 0;
+    let lastTime = performance.now();
+
+    const loop = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const current = visualProgressRef.current;
+      const target = targetProgressRef.current;
+      const diff = target - current;
+
+      let next = current;
+      if (prefersReducedMotion) {
+        next = target;
+        velocityRef.current = 0;
+      } else if (Math.abs(diff) > 0.0003) {
+        next = current + diff * (1 - Math.exp(-15 * dt));
+        const instVel = (next - current) / Math.max(dt, 0.008);
+        velocityRef.current = velocityRef.current + (instVel - velocityRef.current) * (1 - Math.exp(-11 * dt));
+      } else {
+        next = target;
+        velocityRef.current *= Math.exp(-13 * dt);
+        if (Math.abs(velocityRef.current) < 0.001) velocityRef.current = 0;
+      }
+
+      if (next !== current || Math.abs(velocityRef.current) > 0.001) {
+        visualProgressRef.current = next;
+        applyDesktopVisuals(next, velocityRef.current, prefersReducedMotion);
+      }
+
+      animId = requestAnimationFrame(loop);
+    };
+
+    applyDesktopVisuals(visualProgressRef.current, 0, prefersReducedMotion);
+    animId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isDesktop, totalCards, applyDesktopVisuals]);
+
+  // Mobile/Tablet vertical scroll-driven 3D entrance & parallax effects (full card always visible!)
+  useEffect(() => {
+    if (isDesktop) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+
+    const updateMobileCards = () => {
+      rafId = 0;
+      const vh = window.innerHeight || 800;
+
+      if (headerRef.current) {
+        if (prefersReducedMotion) {
+          headerRef.current.style.opacity = '1';
+          headerRef.current.style.transform = 'none';
+        } else if (containerRef.current) {
+          const sRect = containerRef.current.getBoundingClientRect();
+          const enterT = smootherstep(clamp((vh - sRect.top) / (vh * 0.45), 0, 1));
+          headerRef.current.style.opacity = String(0.3 + 0.7 * enterT);
+          headerRef.current.style.transform = `translate3d(0, ${((1 - enterT) * 24).toFixed(2)}px, 0)`;
+        }
+      }
+
+      let bestIdx = 0;
+      let bestFocus = -1;
+      const centerTarget = vh * 0.5;
+
+      mobileCardRefs.current.forEach((card, idx) => {
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        const cardCenter = rect.top + rect.height * 0.5;
+        const normDist = (cardCenter - centerTarget) / (vh * 0.85);
+        const absDist = clamp(Math.abs(normDist), 0, 1);
+        const focus = smootherstep(1 - absDist);
+
+        if (focus > bestFocus) {
+          bestFocus = focus;
+          bestIdx = idx;
+        }
+
+        if (prefersReducedMotion) {
+          card.style.opacity = '1';
+          card.style.transform = 'none';
+        } else {
+          const scale = 0.93 + 0.07 * focus;
+          const rotateX = clamp(normDist * 7.5, -8, 8);
+          const rotateY = (idx % 2 === 0 ? 1 : -1) * clamp(normDist * 3.2, -4, 4);
+          const translateY = normDist * 16;
+          const translateX = idx % 2 === 0 ? (1 - focus) * -14 : (1 - focus) * 14;
+          const opacity = 0.5 + 0.5 * focus;
+
+          card.style.opacity = opacity.toFixed(3);
+          card.style.transform = `perspective(1000px) translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, 0) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        }
+
+        const bar = mobileBarRefs.current[idx];
+        if (bar) {
+          bar.style.transform = `scaleX(${Math.max(0.18, focus).toFixed(3)})`;
+        }
+
+        const spot = mobileSpotRefs.current[idx];
+        if (spot && !prefersReducedMotion) {
+          spot.style.opacity = (focus * 0.75).toFixed(3);
+          spot.style.transform = `translate3d(${(normDist * 90).toFixed(1)}px, ${(normDist * -25).toFixed(1)}px, 0)`;
+        }
+
+        const img = mobileImageRefs.current[idx];
+        if (img && !prefersReducedMotion) {
+          const imgShift = clamp(normDist * -16, -18, 18);
+          img.style.transform = `translate3d(0, ${imgShift.toFixed(2)}px, 0) scale(1.09)`;
+        }
+      });
+
+      if (bestIdx !== activeIndexRef.current) {
+        activeIndexRef.current = bestIdx;
+        setActiveIndex(bestIdx);
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(updateMobileCards);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    updateMobileCards();
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [isDesktop, totalCards]);
 
   // Jump to specific card smoothly
   const scrollToCard = (index: number) => {
+    if (!isDesktop) {
+      mobileCardRefs.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     const container = containerRef.current;
     if (!container || totalCards <= 1) return;
 
@@ -70,31 +346,354 @@ export const ProjectsSection: React.FC = () => {
     });
   };
 
+  // Interactive 3D micro-tilt & cursor spotlight on desktop hover
+  const handleDesktopCardPointerMove = (index: number, e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const tiltEl = tiltRefs.current[index];
+    if (!tiltEl) return;
+
+    const rect = tiltEl.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+    const ry = (e.clientY - rect.top) / Math.max(rect.height, 1);
+
+    const rotY = (rx - 0.5) * 5;
+    const rotX = (0.5 - ry) * 4.5;
+    tiltEl.style.transform = `perspective(1100px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translate3d(0, -3px, 0)`;
+
+    const spot = cursorSpotRefs.current[index];
+    if (spot) {
+      const px = (rx - 0.5) * rect.width * 0.75;
+      const py = (ry - 0.5) * rect.height * 0.75;
+      spot.style.opacity = '1';
+      spot.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+    }
+  };
+
+  const handleDesktopCardPointerLeave = (index: number) => {
+    const tiltEl = tiltRefs.current[index];
+    if (tiltEl) {
+      tiltEl.style.transform = 'perspective(1100px) rotateX(0deg) rotateY(0deg) translate3d(0, 0, 0)';
+    }
+    const spot = cursorSpotRefs.current[index];
+    if (spot) {
+      spot.style.opacity = '0';
+    }
+  };
+
+  // Shared card inner renderer so both Desktop & Mobile display complete, rich architecture details
+  const renderCardContent = (
+    project: (typeof filteredProjects)[number],
+    index: number,
+    isCentered: boolean,
+    imgRefCallback: (el: HTMLImageElement | null) => void,
+    metricsRefCallback?: (el: HTMLDivElement | null) => void
+  ) => (
+    <>
+      {/* --- CARD HEADER --- */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-white/10">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 border border-[#dfff00]/40 rounded-sm font-technical text-[10px] text-[#dfff00] bg-[#1a1c1c] uppercase tracking-wider font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]"></span>
+            {project.subtitle || project.category}
+          </div>
+
+          {project.language && (
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-white/10 rounded-sm font-technical text-[10px] text-gray-300 bg-[#161818]">
+              <span
+                className="w-2 h-2 rounded-full inline-block"
+                style={{
+                  backgroundColor:
+                    GITHUB_LANGUAGE_COLORS[project.language] || GITHUB_LANGUAGE_COLORS.Other
+                }}
+              />
+              <span>{project.language}</span>
+            </div>
+          )}
+
+          {isCentered && (
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-[#dfff00]/60 bg-[#dfff00]/10 text-[#dfff00] font-technical text-[9px] uppercase tracking-widest rounded-xs font-bold">
+              <span>● FOCUS</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {typeof project.stars === 'number' && (
+            <span className="flex items-center gap-1 font-technical text-[11px] text-amber-300">
+              <Star className="w-3.5 h-3.5 fill-amber-400/40 text-amber-400" />
+              <span>{project.stars}</span>
+            </span>
+          )}
+          <span className="font-technical text-[10px] text-white/50 font-mono hidden sm:inline-block">
+            REVISION: {project.updatedAt}
+          </span>
+          <span className="font-technical text-[11px] text-[#dfff00] font-mono font-bold tabular-nums">
+            #{String(index + 1).padStart(2, '0')} / {String(totalCards).padStart(2, '0')}
+          </span>
+        </div>
+      </div>
+
+      {/* --- CARD MAIN BODY --- */}
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        {/* Left Column */}
+        <div className="lg:col-span-7 space-y-2.5">
+          <div>
+            <h3 className="font-display text-[20px] sm:text-[26px] md:text-[30px] font-black text-white uppercase tracking-tight leading-tight mb-1.5">
+              {project.title}
+            </h3>
+
+            <p className="text-[13px] sm:text-[13.5px] text-[#e2e2e2] leading-relaxed font-normal mb-2.5">
+              {project.description}
+            </p>
+
+            {project.detailedOverview && (
+              <div className="p-2.5 sm:p-3 rounded-sm bg-[#0e1010] border border-white/10 mb-2.5">
+                <h4 className="font-technical text-[10px] text-[#dfff00] uppercase tracking-widest mb-1 flex items-center gap-1.5 font-bold">
+                  <Layers className="w-3 h-3" />
+                  <span>Architectural Specifications</span>
+                </h4>
+                <p className="text-[11.5px] sm:text-[12px] text-[#c6c9ab] leading-relaxed">
+                  {project.detailedOverview}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <span className="font-technical text-[9px] text-white/50 uppercase tracking-widest block mb-1.5 font-semibold">
+              TECHNICAL_PRIMITIVES:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {project.tags.map((tag, tIdx) => (
+                <span
+                  key={tIdx}
+                  className="text-[9.5px] font-technical border border-white/15 bg-[#161818] px-2 py-0.5 text-[#c6c9ab] uppercase tracking-wider rounded-xs font-medium"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column */}
+        <div className="lg:col-span-5 space-y-3">
+          {project.imageUrl && (
+            <div className="relative h-40 sm:h-44 lg:h-40 rounded-sm overflow-hidden border border-white/10 bg-[#0e1010]">
+              <img
+                ref={imgRefCallback}
+                src={project.imageUrl}
+                alt={project.imageAlt || project.title}
+                className="w-full h-full object-cover opacity-90 hover:opacity-100 transition-opacity duration-300 will-change-transform"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#121414] via-transparent to-transparent pointer-events-none" />
+              <div className="absolute bottom-1.5 left-1.5 font-technical text-[9px] text-[#dfff00] bg-[#121414]/90 px-2 py-0.5 rounded-xs border border-[#dfff00]/40">
+                TELEMETRY VERIFIED
+              </div>
+            </div>
+          )}
+
+          {project.metrics && (
+            <div
+              ref={metricsRefCallback}
+              className="grid grid-cols-2 gap-2 will-change-transform"
+            >
+              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-white/50 block uppercase">THROUGHPUT</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#dfff00] font-bold tabular-nums">
+                  {project.metrics.throughput || '120k req/s'}
+                </span>
+              </div>
+              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-white/50 block uppercase">LATENCY</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#00f0ff] font-bold tabular-nums">
+                  {project.metrics.latency || '3.2ms p99'}
+                </span>
+              </div>
+              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-white/50 block uppercase">UPTIME</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#a0ffa0] font-bold tabular-nums">
+                  {project.metrics.uptime || '99.99%'}
+                </span>
+              </div>
+              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-white/50 block uppercase">NODES</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#c6c9ab] font-bold">
+                  {project.metrics.nodes || 'Cluster-01'}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* --- CARD FOOTER --- */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-3 mt-4 border-t border-white/10">
+        <div className="flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00] animate-pulse"></span>
+          <span className="font-technical text-[9px] text-white/60 uppercase">
+            COMPLETE PROJECT SPECIFICATION
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {project.githubUrl && (
+            <a
+              href={project.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={e => e.stopPropagation()}
+              className="flex-1 sm:flex-initial justify-center px-3.5 py-2 sm:py-1.5 border border-white/20 hover:border-[#dfff00] text-white hover:text-[#dfff00] rounded-sm font-technical text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Github className="w-3.5 h-3.5" />
+              <span>Source Code</span>
+            </a>
+          )}
+          {project.liveUrl && (
+            <a
+              href={project.liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={e => e.stopPropagation()}
+              className="flex-1 sm:flex-initial justify-center px-4 py-2 sm:py-1.5 bg-[#dfff00] text-[#121414] hover:bg-[#dfff00]/90 rounded-sm font-technical text-[10px] uppercase tracking-widest font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>Live Deployment</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+        </div>
+      </div>
+    </>
+  );
+
+  // ========================================================
+  // MOBILE & TABLET VIEW (< 1024px): Tight-gap full-height vertical cards (zero clipping!)
+  // ========================================================
+  if (!isDesktop) {
+    return (
+      <section
+        id="section-work"
+        ref={containerRef}
+        className="relative bg-[#121414] py-12 sm:py-16 px-4 sm:px-8 overflow-x-clip"
+      >
+        <MatrixBackground glowOpacity="subtle" />
+
+        <div className="relative z-10 max-w-[960px] mx-auto">
+          {/* Header & Filter Bar */}
+          <div
+            ref={headerRef}
+            className="flex flex-col gap-3.5 pb-4 mb-5 border-b border-white/10 will-change-transform"
+          >
+            <div>
+              <div className="flex items-center gap-2 font-technical text-[11px] text-[#dfff00] tracking-widest uppercase mb-1.5">
+                <span className="w-2.5 h-2.5 bg-[#dfff00] inline-block"></span>
+                <span>[ SELECTED_ARCHITECTURE // SHOWCASE ]</span>
+              </div>
+              <h2 className="font-display text-[30px] sm:text-[38px] text-white uppercase font-black tracking-tight leading-none">
+                Featured Projects
+              </h2>
+              <p className="text-[#a0a5a5] text-xs sm:text-sm mt-1.5 font-mono">
+                Live GitHub repository architecture cards. Scroll down to inspect each build.
+              </p>
+            </div>
+
+            {/* Responsive Wrapping Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#161818] border border-white/10 rounded-sm">
+              {(['ALL', 'Fullstack', 'AI / ML', 'Cybersecurity', 'Systems', 'Infrastructure'] as const).map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => {
+                    setFilter(cat);
+                    setActiveIndex(0);
+                    activeIndexRef.current = 0;
+                  }}
+                  className={`font-technical text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                    filter === cat
+                      ? 'bg-[#dfff00] text-[#121414] font-bold'
+                      : 'text-[#c6c9ab] hover:text-white hover:bg-[#202222]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Full-Height Vertical Cards Stack (tight gap, 100% of every card visible) */}
+          <div className="flex flex-col gap-4 sm:gap-5">
+            {filteredProjects.map((project, index) => {
+              const isCentered = activeIndex === index;
+              return (
+                <div
+                  key={project.id}
+                  ref={el => {
+                    mobileCardRefs.current[index] = el;
+                  }}
+                  className={`w-full rounded-md border p-4 sm:p-6 flex flex-col justify-between glass-panel relative overflow-x-clip transform-gpu will-change-transform transition-colors duration-300 ${
+                    isCentered
+                      ? 'border-[#dfff00] bg-[#151818]/95 ring-1 ring-[#dfff00]/40 shadow-xl'
+                      : 'border-white/10 bg-[#121414]/90'
+                  }`}
+                >
+                  {/* Dynamic Mobile Scroll Spotlight */}
+                  <div
+                    ref={el => {
+                      mobileSpotRefs.current[index] = el;
+                    }}
+                    className="absolute -top-16 left-1/4 w-56 h-56 rounded-full bg-radial from-[#dfff00]/14 via-[#00f0ff]/6 to-transparent blur-2xl pointer-events-none will-change-transform"
+                    style={{ opacity: 0 }}
+                  />
+
+                  {/* Scroll-linked Top Highlight Bar */}
+                  <div
+                    ref={el => {
+                      mobileBarRefs.current[index] = el;
+                    }}
+                    className={`absolute top-0 left-0 right-0 h-[2px] origin-left will-change-transform transition-colors duration-300 ${
+                      isCentered ? 'bg-[#dfff00]' : 'bg-white/25'
+                    }`}
+                    style={{ transform: 'scaleX(0.2)' }}
+                  />
+
+                  {renderCardContent(project, index, isCentered, el => {
+                    mobileImageRefs.current[index] = el;
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ========================================================
+  // DESKTOP VIEW (>= 1024px): Tight-Gap Horizontal 3D Coverflow Showcase
+  // ========================================================
   return (
     <section
       id="section-work"
       ref={containerRef}
       className="relative bg-[#121414] select-none"
       style={{
-        // Smooth scroll height: comfortable scroll distance for sliding cards
-        height: `${Math.max(180, totalCards * 75)}vh`
+        height: `${Math.max(150, totalCards * 52)}vh`
       }}
     >
       {/* Sticky Fullscreen Viewport */}
-      <div className="sticky top-0 w-full h-screen overflow-hidden flex flex-col justify-between py-4 sm:py-6 bg-[#121414] relative">
-        {/* Matrix Background */}
-        <MatrixBackground glowOpacity="none" />
+      <div className="sticky top-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between py-4 sm:py-6 bg-[#121414] relative">
+        <MatrixBackground glowOpacity="subtle" />
 
-        {/* ======================================================== */}
         {/* 1. TOP HEADER & FILTER BAR */}
-        {/* ======================================================== */}
-        <div className="relative z-20 max-w-[1240px] w-full mx-auto px-4 sm:px-8 flex flex-col md:flex-row md:items-end justify-between gap-3 pt-12 sm:pt-14 pb-2 border-b border-white/10">
+        <div
+          ref={headerRef}
+          className="relative z-20 max-w-[1240px] w-full mx-auto px-6 sm:px-8 flex flex-row items-end justify-between gap-3 pt-12 sm:pt-14 pb-2 border-b border-white/10 will-change-transform"
+        >
           <div>
             <div className="flex items-center gap-2 font-technical text-[11px] text-[#dfff00] tracking-widest uppercase mb-1">
               <span className="w-2.5 h-2.5 bg-[#dfff00] inline-block"></span>
               <span>[ SELECTED_ARCHITECTURE // CENTERED_SHOWCASE ]</span>
             </div>
-            <h2 className="font-display text-[26px] sm:text-[34px] md:text-[40px] text-white uppercase font-black tracking-tight leading-none">
+            <h2 className="font-display text-[32px] xl:text-[40px] text-white uppercase font-black tracking-tight leading-none">
               Featured Projects
             </h2>
             <p className="text-[#a0a5a5] text-xs sm:text-sm mt-1 font-mono">
@@ -102,14 +701,19 @@ export const ProjectsSection: React.FC = () => {
             </p>
           </div>
 
-          {/* Filter Chips & Nav Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-[#161818] border border-white/10 rounded-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 p-1 bg-[#161818] border border-white/10 rounded-sm">
               {(['ALL', 'Fullstack', 'AI / ML', 'Cybersecurity', 'Systems', 'Infrastructure'] as const).map(cat => (
                 <button
                   key={cat}
-                  onClick={() => setFilter(cat)}
-                  className={`font-technical text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer ${
+                  onClick={() => {
+                    setFilter(cat);
+                    visualProgressRef.current = 0;
+                    targetProgressRef.current = 0;
+                    setActiveIndex(0);
+                    activeIndexRef.current = 0;
+                  }}
+                  className={`font-technical text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     filter === cat
                       ? 'bg-[#dfff00] text-[#121414] font-bold'
                       : 'text-[#c6c9ab] hover:text-white hover:bg-[#202222]'
@@ -120,12 +724,11 @@ export const ProjectsSection: React.FC = () => {
               ))}
             </div>
 
-            {/* Left / Right Nav Arrows */}
             <div className="flex items-center gap-1">
               <button
                 onClick={() => scrollToCard(Math.max(0, activeIndex - 1))}
                 disabled={activeIndex === 0}
-                className="p-1.5 sm:p-2 bg-[#181a1a] border border-white/10 hover:border-[#dfff00] text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
+                className="p-2 bg-[#181a1a] border border-white/10 hover:border-[#dfff00] text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
                 title="Previous Project"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -133,7 +736,7 @@ export const ProjectsSection: React.FC = () => {
               <button
                 onClick={() => scrollToCard(Math.min(totalCards - 1, activeIndex + 1))}
                 disabled={activeIndex >= totalCards - 1}
-                className="p-1.5 sm:p-2 bg-[#181a1a] border border-white/10 hover:border-[#dfff00] text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
+                className="p-2 bg-[#181a1a] border border-white/10 hover:border-[#dfff00] text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
                 title="Next Project"
               >
                 <ArrowRight className="w-4 h-4" />
@@ -142,231 +745,74 @@ export const ProjectsSection: React.FC = () => {
           </div>
         </div>
 
-        {/* ======================================================== */}
-        {/* 2. HORIZONTAL SLIDING CARDS TRACK (MATHEMATICALLY CENTERED) */}
-        {/* Each slide is 100vw, so every card is 100% centered in the viewport */}
-        {/* ======================================================== */}
+        {/* 2. HORIZONTAL SLIDING CARDS TRACK (Tight 16px-20px gap between cards!) */}
         <div className="relative z-10 w-full flex-1 flex items-center overflow-hidden my-auto py-1">
-          <div
-            className="flex h-full items-center transition-transform duration-300 ease-out will-change-transform"
-            style={{
-              // Translate exactly by percentage of total cards
-              transform: `translate3d(-${scrollProgress * (totalCards - 1) * 100}vw, 0, 0)`
-            }}
-          >
+          <div ref={trackRef} className="flex h-full items-center gap-4 xl:gap-5 will-change-transform">
             {filteredProjects.map((project, index) => {
-              const currentVirtualIndex = scrollProgress * (totalCards - 1);
-              const offsetFromCenter = currentVirtualIndex - index;
-              const absDist = Math.abs(offsetFromCenter);
-              const isCentered = absDist < 0.55;
-
-              // Smooth scale from 0.92 to 1.0, opacity from 0.4 to 1.0
-              const scale = Math.max(0.92, 1 - absDist * 0.08);
-              const opacity = Math.max(0.4, 1 - absDist * 0.6);
+              const isCentered = activeIndex === index;
 
               return (
                 <div
                   key={project.id}
-                  className="w-screen flex-shrink-0 flex items-center justify-center px-4 sm:px-8 md:px-12"
+                  ref={el => {
+                    slideRefs.current[index] = el;
+                  }}
+                  className="w-[min(84vw,1000px)] flex-shrink-0 flex items-center justify-center"
                 >
-                  {/* The Centered Project Card: Sized to fit 100% on any screen without cropping */}
                   <div
-                    onClick={() => scrollToCard(index)}
-                    style={{
-                      transform: `scale(${scale})`,
-                      opacity: opacity,
-                      transition:
-                        'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease'
+                    ref={el => {
+                      cardRefs.current[index] = el;
                     }}
-                    className={`w-full max-w-[1080px] rounded-md border p-4 sm:p-6 md:p-7 flex flex-col justify-between glass-panel relative overflow-hidden transform-gpu select-text cursor-pointer max-h-[calc(100vh-150px)] ${
-                      isCentered
-                        ? 'border-[#dfff00] bg-[#151818]/95 ring-1 ring-[#dfff00]/40 shadow-xl'
-                        : 'border-white/10 bg-[#121414]/90 hover:border-white/25'
-                    }`}
+                    onClick={() => scrollToCard(index)}
+                    onPointerMove={e => handleDesktopCardPointerMove(index, e)}
+                    onPointerLeave={() => handleDesktopCardPointerLeave(index)}
+                    className="w-full transform-gpu will-change-transform cursor-pointer"
                   >
-                    {/* Active Top Highlight Stripe */}
                     <div
-                      className={`absolute top-0 left-0 h-[2px] transition-all duration-500 ${
-                        isCentered ? 'w-full bg-[#dfff00]' : 'w-20 bg-white/20'
+                      ref={el => {
+                        tiltRefs.current[index] = el;
+                      }}
+                      className={`w-full rounded-md border p-6 md:p-7 flex flex-col justify-between glass-panel relative overflow-hidden transform-gpu will-change-transform select-text max-h-[calc(100dvh-165px)] transition-[border-color,background-color,box-shadow,transform] duration-300 ease-out ${
+                        isCentered
+                          ? 'border-[#dfff00] bg-[#151818]/95 ring-1 ring-[#dfff00]/45 shadow-[0_22px_55px_rgba(0,0,0,0.65)]'
+                          : 'border-white/10 bg-[#121414]/90 hover:border-white/30'
                       }`}
-                    />
+                    >
+                      {/* Cursor-Following Radial Highlight */}
+                      <div
+                        ref={el => {
+                          cursorSpotRefs.current[index] = el;
+                        }}
+                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-radial from-[#dfff00]/12 via-[#00f0ff]/6 to-transparent blur-2xl pointer-events-none transition-opacity duration-300 will-change-transform"
+                        style={{ opacity: 0 }}
+                      />
 
-                    {/* --- CARD HEADER --- */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-white/10">
-                      <div className="flex items-center gap-2">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 border border-[#dfff00]/40 rounded-sm font-technical text-[10px] text-[#dfff00] bg-[#1a1c1c] uppercase tracking-wider font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]"></span>
-                          {project.subtitle || project.category}
-                        </div>
+                      {/* Scroll-Driven Diagonal Sheen Sweep */}
+                      <div
+                        ref={el => {
+                          sheenRefs.current[index] = el;
+                        }}
+                        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none will-change-transform"
+                        style={{ opacity: 0 }}
+                      />
 
-                        {/* GitHub Language Badge if available */}
-                        {project.language && (
-                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-white/10 rounded-sm font-technical text-[10px] text-gray-300 bg-[#161818]">
-                            <span
-                              className="w-2 h-2 rounded-full inline-block"
-                              style={{
-                                backgroundColor:
-                                  GITHUB_LANGUAGE_COLORS[project.language] || GITHUB_LANGUAGE_COLORS.Other
-                              }}
-                            />
-                            <span>{project.language}</span>
-                          </div>
-                        )}
+                      <div
+                        className={`absolute top-0 left-0 h-[2px] transition-all duration-500 ${
+                          isCentered ? 'w-full bg-[#dfff00]' : 'w-20 bg-white/20'
+                        }`}
+                      />
 
-                        {isCentered && (
-                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-[#dfff00]/60 bg-[#dfff00]/10 text-[#dfff00] font-technical text-[9px] uppercase tracking-widest rounded-xs font-bold">
-                            <span>● FOCUS</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        {/* GitHub Stars & Forks if available */}
-                        {typeof project.stars === 'number' && (
-                          <span className="flex items-center gap-1 font-technical text-[11px] text-amber-300">
-                            <Star className="w-3.5 h-3.5 fill-amber-400/40 text-amber-400" />
-                            <span>{project.stars}</span>
-                          </span>
-                        )}
-                        <span className="font-technical text-[10px] text-white/50 font-mono hidden sm:inline-block">
-                          REVISION: {project.updatedAt}
-                        </span>
-                        <span className="font-technical text-[11px] text-[#dfff00] font-mono font-bold">
-                          #{String(index + 1).padStart(2, '0')} / {String(totalCards).padStart(2, '0')}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* --- CARD MAIN BODY (2 COLUMNS: ALL CONTENT FULLY VISIBLE) --- */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-                      {/* Left Column: Title, Description, Architecture Specs & Stack (7 cols) */}
-                      <div className="lg:col-span-7 space-y-2.5">
-                        <div>
-                          <h3 className="font-display text-[22px] sm:text-[26px] md:text-[30px] font-black text-white uppercase tracking-tight leading-tight group-hover:text-[#dfff00] transition-colors mb-1.5">
-                            {project.title}
-                          </h3>
-
-                          {/* Primary Description */}
-                          <p className="text-[12px] sm:text-[13px] text-[#e2e2e2] leading-relaxed font-normal mb-2.5">
-                            {project.description}
-                          </p>
-
-                          {/* Complete Architectural Specifications */}
-                          {project.detailedOverview && (
-                            <div className="p-2.5 sm:p-3 rounded-sm bg-[#0e1010] border border-white/10 mb-2.5">
-                              <h4 className="font-technical text-[10px] text-[#dfff00] uppercase tracking-widest mb-1 flex items-center gap-1.5 font-bold">
-                                <Layers className="w-3 h-3" />
-                                <span>Architectural Specifications</span>
-                              </h4>
-                              <p className="text-[11px] sm:text-[12px] text-[#c6c9ab] leading-relaxed">
-                                {project.detailedOverview}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Technical Stack Tags */}
-                        <div>
-                          <span className="font-technical text-[9px] text-white/50 uppercase tracking-widest block mb-1 font-semibold">
-                            TECHNICAL_PRIMITIVES:
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {project.tags.map((tag, tIdx) => (
-                              <span
-                                key={tIdx}
-                                className="text-[9px] font-technical border border-white/15 bg-[#161818] px-2 py-0.5 text-[#c6c9ab] uppercase tracking-wider rounded-xs font-medium"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right Column: Visual Preview & 4-Metric Grid (5 cols) */}
-                      <div className="lg:col-span-5 space-y-2.5">
-                        {/* Project Image */}
-                        {project.imageUrl && (
-                          <div className="relative h-28 sm:h-36 md:h-40 rounded-sm overflow-hidden border border-white/10 bg-[#0e1010]">
-                            <img
-                              src={project.imageUrl}
-                              alt={project.imageAlt || project.title}
-                              className="w-full h-full object-cover opacity-85 hover:opacity-100 transition-opacity duration-300"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#121414] via-transparent to-transparent pointer-events-none" />
-                            <div className="absolute bottom-1.5 left-1.5 font-technical text-[9px] text-[#dfff00] bg-[#121414]/90 px-2 py-0.5 rounded-xs border border-[#dfff00]/40 backdrop-blur-sm">
-                              TELEMETRY VERIFIED
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 4-Metric Telemetry Grid */}
-                        {project.metrics && (
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <div className="p-2 bg-[#0e1010] border border-white/10 rounded-sm">
-                              <span className="font-technical text-[8px] text-white/50 block uppercase">THROUGHPUT</span>
-                              <span className="font-technical text-[11px] sm:text-[12px] text-[#dfff00] font-bold">
-                                {project.metrics.throughput || '120k req/s'}
-                              </span>
-                            </div>
-                            <div className="p-2 bg-[#0e1010] border border-white/10 rounded-sm">
-                              <span className="font-technical text-[8px] text-white/50 block uppercase">LATENCY</span>
-                              <span className="font-technical text-[11px] sm:text-[12px] text-[#00f0ff] font-bold">
-                                {project.metrics.latency || '3.2ms p99'}
-                              </span>
-                            </div>
-                            <div className="p-2 bg-[#0e1010] border border-white/10 rounded-sm">
-                              <span className="font-technical text-[8px] text-white/50 block uppercase">UPTIME</span>
-                              <span className="font-technical text-[11px] sm:text-[12px] text-[#a0ffa0] font-bold">
-                                {project.metrics.uptime || '99.99%'}
-                              </span>
-                            </div>
-                            <div className="p-2 bg-[#0e1010] border border-white/10 rounded-sm">
-                              <span className="font-technical text-[8px] text-white/50 block uppercase">NODES</span>
-                              <span className="font-technical text-[11px] sm:text-[12px] text-[#c6c9ab] font-bold">
-                                {project.metrics.nodes || 'Cluster-01'}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* --- CARD FOOTER: ACTION BUTTONS --- */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-3 border-t border-white/10">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00] animate-pulse"></span>
-                        <span className="font-technical text-[9px] text-white/60 uppercase">
-                          COMPLETE PROJECT SPECIFICATION
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {project.githubUrl && (
-                          <a
-                            href={project.githubUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={e => e.stopPropagation()}
-                            className="px-3 py-1 border border-white/20 hover:border-[#dfff00] text-white hover:text-[#dfff00] rounded-sm font-technical text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Github className="w-3 h-3" />
-                            <span>Source Code</span>
-                          </a>
-                        )}
-                        {project.liveUrl && (
-                          <a
-                            href={project.liveUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={e => e.stopPropagation()}
-                            className="px-3.5 py-1 bg-[#dfff00] text-[#121414] hover:bg-[#dfff00]/90 rounded-sm font-technical text-[10px] uppercase tracking-widest font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <span>Live Deployment</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                      </div>
+                      {renderCardContent(
+                        project,
+                        index,
+                        isCentered,
+                        el => {
+                          imageRefs.current[index] = el;
+                        },
+                        el => {
+                          metricsRefs.current[index] = el;
+                        }
+                      )}
                     </div>
                   </div>
                 </div>
@@ -375,42 +821,36 @@ export const ProjectsSection: React.FC = () => {
           </div>
         </div>
 
-        {/* ======================================================== */}
         {/* 3. BOTTOM PROGRESS BAR & JUMP DOTS */}
-        {/* ======================================================== */}
-        <div className="relative z-20 max-w-[1240px] w-full mx-auto px-4 sm:px-8 pt-2 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        <div className="relative z-20 max-w-[1240px] w-full mx-auto px-6 sm:px-8 pt-2 border-t border-white/10 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
-            <span className="font-technical text-[10px] text-[#dfff00] font-bold">
-              STREAM:
-            </span>
-            <div className="w-40 sm:w-56 h-1 bg-[#1e2020] rounded-full overflow-hidden border border-white/10 relative">
+            <span className="font-technical text-[10px] text-[#dfff00] font-bold">STREAM:</span>
+            <div className="w-56 h-1 bg-[#1e2020] rounded-full overflow-hidden border border-white/10 relative">
               <div
-                className="h-full bg-gradient-to-r from-[#dfff00] to-cyan-400 transition-all duration-150"
-                style={{ width: `${Math.round(scrollProgress * 100)}%` }}
+                ref={progressBarRef}
+                className="w-full h-full bg-gradient-to-r from-[#dfff00] to-cyan-400 origin-left will-change-transform"
+                style={{ transform: 'scaleX(0)' }}
               />
             </div>
-            <span className="font-technical text-[10px] text-white/60 font-mono">
-              {Math.round(scrollProgress * 100)}%
+            <span className="font-technical text-[10px] text-white/60 font-mono tabular-nums">
+              {progressPct}%
             </span>
           </div>
 
-          {/* Dots Indicator */}
           <div className="flex items-center gap-1.5">
             {filteredProjects.map((_, idx) => (
               <button
                 key={idx}
                 onClick={() => scrollToCard(idx)}
                 className={`h-1.5 transition-all duration-300 rounded-full cursor-pointer ${
-                  activeIndex === idx
-                    ? 'w-6 bg-[#dfff00]'
-                    : 'w-2 bg-white/20 hover:bg-white/40'
+                  activeIndex === idx ? 'w-6 bg-[#dfff00]' : 'w-2 bg-white/20 hover:bg-white/40'
                 }`}
                 title={`Jump to project #${idx + 1}`}
               />
             ))}
           </div>
 
-          <div className="font-technical text-[9px] sm:text-[10px] text-white/40">
+          <div className="font-technical text-[10px] text-white/40">
             SCROLL TO ADVANCE HORIZONTALLY
           </div>
         </div>

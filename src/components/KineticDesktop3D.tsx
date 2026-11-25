@@ -8,6 +8,7 @@ interface KineticDesktop3DProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   scrollProgress?: number; // 0 (room overview) -> 1 (zoomed into center monitor screen)
+  scrollProgressRef?: React.MutableRefObject<number>; // Optional high-frequency 60fps ref
   onDiveComplete?: () => void;
 }
 
@@ -24,11 +25,33 @@ function easeInOutCubic(x: number): number {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
+// Responsive camera framing on narrow mobile screens while preserving desktop framing
+function computeResponsiveCamera(aspect: number) {
+  const safeAspect = Math.max(0.4, Math.min(aspect, 2.6));
+  const portraitT = Math.min(1, Math.max(0, (1.05 - safeAspect) / 0.6));
+
+  const baseFov = 40 + portraitT * 16;
+  const startPosX = 2.4 - portraitT * 0.4;
+  const startPosY = 1.7 + portraitT * 0.14;
+  const startPosZ = 2.2 + portraitT * 0.85;
+  const startLookY = 1.15 - portraitT * 0.03;
+  const screenPosZ = -0.10 + portraitT * 0.12;
+
+  return {
+    baseFov,
+    startPosX,
+    startPosY,
+    startPosZ,
+    startLookY,
+    screenPosZ
+  };
+}
+
 export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
   className = '',
   isFullscreen = false,
-  onToggleFullscreen,
   scrollProgress = 0,
+  scrollProgressRef: externalScrollRef,
   onDiveComplete
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -46,8 +69,11 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
   const pcFansRef = useRef<THREE.Mesh[]>([]);
   const steamParticlesRef = useRef<THREE.Points | null>(null);
 
-  const scrollProgressRef = useRef(scrollProgress);
-  scrollProgressRef.current = scrollProgress;
+  const internalScrollRef = useRef(scrollProgress);
+  internalScrollRef.current = scrollProgress;
+
+  const onDiveCompleteRef = useRef(onDiveComplete);
+  onDiveCompleteRef.current = onDiveComplete;
 
   useEffect(() => {
     const container = mountRef.current;
@@ -68,15 +94,20 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
       }
     })();
 
-    // 2. Setup Scene & Camera
+    // 2. Setup Scene & Responsive Camera
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    const initialProfile = computeResponsiveCamera(width / Math.max(height, 1));
+    _camStartPos.set(initialProfile.startPosX, initialProfile.startPosY, initialProfile.startPosZ);
+    _camStartLook.set(0, initialProfile.startLookY, -0.15);
+    _camScreenPos.set(0.0, 1.35, initialProfile.screenPosZ);
+
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     scene.background = new THREE.Color(0x06080b);
     scene.fog = new THREE.FogExp2(0x06080b, 0.025);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 50);
+    const camera = new THREE.PerspectiveCamera(initialProfile.baseFov, width / Math.max(height, 1), 0.1, 50);
     camera.position.copy(_camStartPos);
     cameraRef.current = camera;
 
@@ -104,18 +135,32 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
     // 5. OrbitControls - Fluid room exploration with full 360 orbit & pan
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.08;
+    controls.dampingFactor = 0.065;
     controls.rotateSpeed = 0.85;
     controls.panSpeed = 0.85;
     controls.enableZoom = isFullscreen;
     controls.minDistance = 0.6;
-    controls.maxDistance = 5.2;
+    controls.maxDistance = 5.6;
     controls.minPolarAngle = 0.12; // Can look up towards ceiling
     controls.maxPolarAngle = Math.PI / 2 - 0.03; // Cannot dip below floor
     controls.enablePan = true;
     controls.screenSpacePanning = true;
     controls.target.copy(_camStartLook);
     controlsRef.current = controls;
+
+    let hasUserOrbited = false;
+    const onControlsStart = () => {
+      hasUserOrbited = true;
+    };
+    controls.addEventListener('start', onControlsStart);
+
+    const onResetCamera = () => {
+      hasUserOrbited = false;
+      camera.position.copy(_camStartPos);
+      controls.target.copy(_camStartLook);
+      controls.update();
+    };
+    window.addEventListener('kinetic:reset-desktop', onResetCamera);
 
     // 6. Atmospheric Stylized Studio Lighting (Warm, soft, no radioactive yellow glare)
     const hemiLight = new THREE.HemisphereLight(0x7890a8, 0x1e2228, 1.25);
@@ -1914,7 +1959,7 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
       '[BUILD] SUCCESS in 1.48s'
     ];
 
-    const updateScreens = (time: number, isZooming: boolean) => {
+    const updateScreens = (time: number, zoomAmount: number) => {
       // 1. Center Screen
       cctx.fillStyle = '#0a0d0d';
       cctx.fillRect(0, 0, 1024, 640);
@@ -1942,7 +1987,7 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
         cctx.fillRect(660, 105 + 8 * 46 - 20, 14, 26);
       }
 
-      if (isZooming) {
+      if (zoomAmount > 0.4) {
         cctx.fillStyle = `rgba(223, 255, 0, ${0.15 + Math.sin(time * 12) * 0.1})`;
         cctx.fillRect(0, 0, 1024, 640);
         cctx.fillStyle = '#ffffff';
@@ -2246,11 +2291,23 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
       sideTexture.needsUpdate = true;
     };
 
-    updateScreens(0, false);
+    updateScreens(0, 0);
 
-    // Kawaii Drone expressions
-    const droneFaces = ['( ^ _ ^ )', '( •̀ ω •́ )✧', '( ˘ ³˘)♥', '( ◕ ‿ ◕ )', '( > ‿ < )', '( ⌐■_■ )'];
-    let lastDroneFaceTime = 0;
+    // Ensure crisp texture sampling at grazing angles
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    codeTexture.anisotropy = maxAnisotropy;
+    vertTexture.anisotropy = maxAnisotropy;
+    sideTexture.anisotropy = maxAnisotropy;
+
+    // WebGL Context Loss Safety
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // ==========================================
     // 9. ANIMATION & RENDER LOOP (OPTIMIZED 60FPS)
@@ -2260,6 +2317,7 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
     let frameId = 0;
     let isDisposed = false;
     let isSceneVisible = true;
+    let currentBaseFov = initialProfile.baseFov;
 
     // IntersectionObserver to pause rendering when scrolled away from Hero
     const visibilityObserver = new IntersectionObserver(
@@ -2273,6 +2331,7 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
     visibilityObserver.observe(container);
 
     let smoothedSp = 0;
+    let wasDiving = false;
     let lastScreenUpdateTime = 0;
 
     const tick = () => {
@@ -2307,12 +2366,16 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
         posAttr.needsUpdate = true;
       }
 
-      // Smooth scroll dive into monitor screen
-      const currentScroll = scrollProgressRef.current;
-      smoothedSp = THREE.MathUtils.damp(smoothedSp, currentScroll, 12.0, delta);
+      // Read high-frequency external scroll ref when provided, fallback to prop ref
+      const rawScroll = externalScrollRef ? externalScrollRef.current : internalScrollRef.current;
+      smoothedSp = prefersReducedMotion
+        ? rawScroll
+        : THREE.MathUtils.damp(smoothedSp, rawScroll, 12.0, delta);
 
       if (smoothedSp > 0.005) {
+        wasDiving = true;
         controls.enabled = false;
+
         const t = easeInOutCubic(Math.min(smoothedSp, 1.0));
         _currentTargetPos.lerpVectors(_camStartPos, _camScreenPos, t);
         _currentLookAt.lerpVectors(_camStartLook, _camScreenLook, t);
@@ -2320,10 +2383,15 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
         camera.position.copy(_currentTargetPos);
         controls.target.copy(_currentLookAt);
 
-        if (smoothedSp >= 0.98 && onDiveComplete) {
-          onDiveComplete();
+        if (smoothedSp >= 0.98 && onDiveCompleteRef.current) {
+          onDiveCompleteRef.current();
         }
       } else {
+        if (wasDiving) {
+          wasDiving = false;
+          camera.position.copy(_camStartPos);
+          controls.target.copy(_camStartLook);
+        }
         controls.enabled = true;
       }
 
@@ -2339,7 +2407,7 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
       lineScroll += delta * 1.5;
       if (elapsedTime - lastScreenUpdateTime > 0.1) {
         lastScreenUpdateTime = elapsedTime;
-        updateScreens(elapsedTime, smoothedSp > 0.4);
+        updateScreens(elapsedTime, smoothedSp);
       }
 
       renderer.render(scene, camera);
@@ -2348,13 +2416,28 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
 
     tick();
 
-    // Resize observer
+    // Responsive Resize observer (re-frames 3D camera cleanly on viewport changes)
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth;
       const h = container.clientHeight;
-      camera.aspect = w / h;
+      if (w <= 0 || h <= 0) return;
+
+      const aspect = w / h;
+      const profile = computeResponsiveCamera(aspect);
+      currentBaseFov = profile.baseFov;
+      _camStartPos.set(profile.startPosX, profile.startPosY, profile.startPosZ);
+      _camStartLook.set(0, profile.startLookY, -0.15);
+      _camScreenPos.set(0.0, 1.35, profile.screenPosZ);
+
+      if (smoothedSp <= 0.004 && !hasUserOrbited) {
+        camera.position.copy(_camStartPos);
+        controls.target.copy(_camStartLook);
+        camera.fov = currentBaseFov;
+      }
+      camera.aspect = aspect;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.setSize(w, h);
     };
 
@@ -2363,9 +2446,11 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
 
     return () => {
       isDisposed = true;
-      if (isSoftwareGl) clearTimeout(frameId);
-      else cancelAnimationFrame(frameId);
+      cancelAnimationFrame(frameId);
 
+      controls.removeEventListener('start', onControlsStart);
+      window.removeEventListener('kinetic:reset-desktop', onResetCamera);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
 
@@ -2394,7 +2479,7 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = ({
         container.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [isFullscreen, externalScrollRef]);
 
   return (
     <div className={`relative w-full h-full overflow-hidden select-none ${className}`}>

@@ -40,7 +40,7 @@ export const Navbar: React.FC = () => {
             }}
             className="bg-transparent border-none p-0 flex items-center gap-2.5 cursor-pointer group hover:opacity-90 transition-opacity focus:outline-none"
           >
-            <span className="font-display text-[20px] sm:text-[30px] text-[#dfff00] tracking-tight uppercase font-black">
+            <span className="font-display text-[clamp(1.15rem,4vw,1.875rem)] text-[#dfff00] tracking-tight uppercase font-black whitespace-nowrap">
               {config.ownerName || 'JEET PATEL'}
             </span>
           </button>

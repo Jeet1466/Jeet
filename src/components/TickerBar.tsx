@@ -1,8 +1,62 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useApp } from '../data/store';
+import { clamp } from '../utils/math';
 
 export const TickerBar: React.FC = () => {
   const { config } = useApp();
+  const scrollWrapRef = useRef<HTMLDivElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) return;
+
+    let lastY = window.scrollY || 0;
+    let lastTime = performance.now();
+    let smoothedVel = 0;
+    let phaseShift = 0;
+    let rafId = 0;
+    let active = true;
+
+    const tick = (now: number) => {
+      if (!active) return;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const currentY = window.scrollY || 0;
+      const dy = currentY - lastY;
+      lastY = currentY;
+
+      const instVel = dt > 0 ? dy / dt : 0;
+      smoothedVel += (instVel - smoothedVel) * (1 - Math.exp(-10 * dt));
+
+      // Accumulate subtle scroll-driven counter shift in [-600, 600] wrapping cleanly
+      phaseShift = (phaseShift - dy * 0.22) % 480;
+
+      if (scrollWrapRef.current) {
+        const skew = clamp(-smoothedVel * 0.008, -8, 8);
+        scrollWrapRef.current.style.transform = `translate3d(${phaseShift.toFixed(2)}px, 0, 0) skewX(${skew.toFixed(2)}deg)`;
+      }
+
+      if (sheenRef.current) {
+        const speedEnergy = clamp(Math.abs(smoothedVel) / 1600, 0, 1);
+        const sheenX = ((currentY * 0.35) % 140) - 20;
+        sheenRef.current.style.opacity = (0.15 + speedEnergy * 0.55).toFixed(3);
+        sheenRef.current.style.transform = `translate3d(${sheenX.toFixed(1)}%, 0, 0)`;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   const items = [
     `SYS_CORE_TEMP: ${config.coreTemp || '42°C'}`,
@@ -14,17 +68,25 @@ export const TickerBar: React.FC = () => {
     `SYSTEM_STATUS: ${config.systemStatus || 'OPTIMAL'}`
   ];
 
-  const fullSequence = [...items, ...items, ...items];
+  const fullSequence = [...items, ...items, ...items, ...items];
 
   return (
-    <div className="w-full bg-[#dfff00] text-[#121414] py-1.5 overflow-hidden border-t border-b border-[#121414]/20 z-20 select-none">
-      <div className="animate-marquee flex items-center gap-8 font-technical text-[11px] font-extrabold tracking-widest uppercase">
-        {fullSequence.map((item, idx) => (
-          <React.Fragment key={idx}>
-            <span>{item}</span>
-            <span className="opacity-40 font-bold">//</span>
-          </React.Fragment>
-        ))}
+    <div className="relative w-full bg-[#dfff00] text-[#121414] py-1.5 overflow-hidden border-t border-b border-[#121414]/20 z-20 select-none">
+      {/* Dynamic scroll-energy light sheen */}
+      <div
+        ref={sheenRef}
+        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none will-change-transform"
+        style={{ opacity: 0.15 }}
+      />
+      <div ref={scrollWrapRef} className="will-change-transform">
+        <div className="animate-marquee flex items-center gap-8 font-technical text-[11px] font-extrabold tracking-widest uppercase">
+          {fullSequence.map((item, idx) => (
+            <React.Fragment key={idx}>
+              <span>{item}</span>
+              <span className="opacity-40 font-bold">//</span>
+            </React.Fragment>
+          ))}
+        </div>
       </div>
     </div>
   );

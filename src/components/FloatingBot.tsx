@@ -1,22 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as THREE from 'three';
-import { X } from 'lucide-react';
-import { useApp } from '../data/store';
 
-interface FloatingBotProps {
-  onNavigateToProjects?: () => void;
-}
-
-export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }) => {
-  const { setIs3DFullscreen } = useApp();
-
+export const FloatingBot: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasMountRef = useRef<HTMLDivElement>(null);
 
-  // Bot speech & interaction state - ONLY pops up on direct click!
+  // Bot expression state (cycles automatically and on click, without any popup box)
   const [expression, setExpression] = useState('( ^ _ ^ )');
-  const [speechText, setSpeechText] = useState<string | null>(null);
-  const [isTalking, setIsTalking] = useState(false);
 
   // References for Three.js 3D Bot
   const droneGroupRef = useRef<THREE.Group | null>(null);
@@ -29,24 +19,23 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
 
   // Expression pool that automatically cycles
   const expressions = useRef([
-    { face: '( ^ _ ^ )', quote: 'System status: 100% nominal! All telemetry green.' },
-    { face: '( •̀ ω •́ )✧', quote: 'Scanning architecture... Zero CVEs detected!' },
-    { face: '( ◕ ‿ ◕ )', quote: 'Watching your movements across the entire sanctuary.' },
-    { face: '( ⌐■_■ )', quote: 'Sub-5ms p99 latency confirmed across all shards.' },
-    { face: '( > ‿ < )', quote: 'Full speed navigation online! 3D Gyroscopes calibrated.' },
-    { face: '( ˘ ³˘)♥', quote: 'Jeet Patel // High Performance Architecture & AI.' },
-    { face: '(*ﾟ▽ﾟ*)', quote: 'Horizontal Projects matrix centered & focused!' },
-    { face: '( ⊙ o ⊙ )', quote: 'Input event acknowledged! Logging to buffer.' }
+    '( ^ _ ^ )',
+    '( •̀ ω •́ )✧',
+    '( ◕ ‿ ◕ )',
+    '( ⌐■_■ )',
+    '( > ‿ < )',
+    '( ˘ ³˘)♥',
+    '(*ﾟ▽ﾟ*)',
+    '( ⊙ o ⊙ )'
   ]).current;
 
   const currentFaceIdxRef = useRef(0);
 
-  // AUTOMATICALLY CHANGE EXPRESSIONS on a smooth interval
+  // Automatically cycle expressions smoothly
   useEffect(() => {
     const interval = setInterval(() => {
       currentFaceIdxRef.current = (currentFaceIdxRef.current + 1) % expressions.length;
-      const nextExp = expressions[currentFaceIdxRef.current];
-      setExpression(nextExp.face);
+      setExpression(expressions[currentFaceIdxRef.current]);
     }, 3800);
 
     return () => clearInterval(interval);
@@ -77,7 +66,7 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     ctx.lineWidth = 4;
     ctx.strokeRect(6, 6, 244, 148);
 
-    // Expression Text shifted toward mouse gaze direction (clean, crisp, no glow blur)
+    // Expression Text shifted toward mouse gaze direction
     ctx.fillStyle = '#dfff00';
     ctx.font = 'bold 44px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
@@ -109,7 +98,7 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
-    // 3. Balanced Stylized Lighting (Soft, warm, no harsh specular glare)
+    // 3. Balanced Stylized Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
     scene.add(ambientLight);
 
@@ -126,7 +115,7 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     droneGroupRef.current = droneGroup;
     scene.add(droneGroup);
 
-    // A. Stylized Animated Porcelain Shell Core (Warm Graphite/Matte)
+    // A. Stylized Animated Porcelain Shell Core
     const droneCore = new THREE.Mesh(
       new THREE.SphereGeometry(0.40, 32, 32),
       new THREE.MeshStandardMaterial({
@@ -164,7 +153,7 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     earR.position.set(0.41, 0.02, 0);
     droneGroup.add(earR);
 
-    // B. Kawaii Dynamic Face Screen Visor
+    // B. Dynamic Face Screen Visor
     const eyeCanvas = document.createElement('canvas');
     eyeCanvas.width = 256;
     eyeCanvas.height = 160;
@@ -182,19 +171,17 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     eyeMesh.position.set(0, 0.04, 0.402);
     droneGroup.add(eyeMesh);
 
-    // C. Dual Spinning Orbital Gyroscope Rings (Electric Yellow and Cyan)
+    // C. Dual Spinning Orbital Gyroscope Rings
     const ringsGroup = new THREE.Group();
     droneRingsRef.current = ringsGroup;
     droneGroup.add(ringsGroup);
 
-    // Ring 1 (Yellow #dfff00)
     const ring1 = new THREE.Mesh(
       new THREE.TorusGeometry(0.58, 0.020, 16, 48),
       new THREE.MeshBasicMaterial({ color: 0xdfff00 })
     );
     ringsGroup.add(ring1);
 
-    // Ring 2 (Cyan #00e5ff) angled at Math.PI / 3
     const ring2 = new THREE.Mesh(
       new THREE.TorusGeometry(0.68, 0.016, 16, 48),
       new THREE.MeshBasicMaterial({ color: 0x00e5ff })
@@ -202,7 +189,7 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     ring2.rotation.x = Math.PI / 3;
     ringsGroup.add(ring2);
 
-    // D. Soft Downward Ambient Fill (No radioactive glare)
+    // D. Soft Downward Ambient Fill
     const botLight = new THREE.PointLight(0xffffff, 0.35, 1.8);
     botLight.position.set(0, -0.25, 0);
     droneGroup.add(botLight);
@@ -218,14 +205,10 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
       const elapsedTime = (now - startTime) / 1000;
       lastTime = now;
 
-      // Gyroscope orbital rings spin continuously
       ringsGroup.rotation.x += delta * 1.6;
       ringsGroup.rotation.y += delta * 2.2;
-
-      // Gentle floating bob in 3D space
       droneGroup.position.y = Math.sin(elapsedTime * 2.4) * 0.04;
 
-      // 3D HEAD LOOK-AT: Smoothly turn directly towards mouse cursor
       const targetX = targetRotationRef.current.x;
       const targetY = targetRotationRef.current.y;
 
@@ -266,7 +249,7 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     drawFace(expression, eyeOffsetRef.current.x, eyeOffsetRef.current.y);
   }, [expression, drawFace]);
 
-  // TRACK MOUSE CURSOR: Bot turns and looks directly toward mouse coordinates
+  // Track mouse cursor
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (containerRef.current) {
@@ -277,20 +260,11 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
         const dx = e.clientX - botCenterX;
         const dy = e.clientY - botCenterY;
 
-        // FIXED 3D ROTATION:
-        // When cursor is LEFT of bot (dx < 0), bot turns LEFT (rotY < 0).
-        // When cursor is RIGHT of bot (dx > 0), bot turns RIGHT (rotY > 0).
-        // When cursor is BELOW bot (dy > 0), bot pitches DOWN (rotX > 0).
-        // When cursor is ABOVE bot (dy < 0), bot pitches UP (rotX < 0).
-        // const rotY = Math.max(-0.55, Math.min(0.55, (dx / window.innerWidth) * 1.5));
-        // const rotX = Math.max(-0.45, Math.min(0.45, (dy / window.innerHeight) * 1.4));
-
         const rotY = Math.max(-0.35, Math.min(0.35, (dx / window.innerWidth) * 1.5));
         const rotX = Math.max(-0.30, Math.min(0.30, (dy / window.innerHeight) * 1.4));
 
         targetRotationRef.current = { x: rotX, y: rotY };
 
-        // Pupil eye offset on 2D texture (shifts up to 10px in direction of mouse)
         const pupilX = Math.max(-10, Math.min(10, (dx / window.innerWidth) * 24));
         const pupilY = Math.max(-8, Math.min(8, (dy / window.innerHeight) * 20));
         eyeOffsetRef.current = { x: pupilX, y: pupilY };
@@ -303,16 +277,11 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [expression, drawFace]);
 
-  // ONLY POP UP ON CLICKING THE BOT
+  // Spin & cycle expression on click without opening any dialogue box
   const handleBotDirectClick = useCallback(() => {
-    isSpinningRef.current = Math.PI * 2; // 360-degree spin in 3D
-
-    // Switch to a new expression and show quote popup
+    isSpinningRef.current = Math.PI * 2;
     currentFaceIdxRef.current = (currentFaceIdxRef.current + 1) % expressions.length;
-    const current = expressions[currentFaceIdxRef.current];
-    setExpression(current.face);
-    setSpeechText(current.quote);
-    setIsTalking(true);
+    setExpression(expressions[currentFaceIdxRef.current]);
   }, [expressions]);
 
   return (
@@ -320,71 +289,11 @@ export const FloatingBot: React.FC<FloatingBotProps> = ({ onNavigateToProjects }
       ref={containerRef}
       className="fixed top-22 sm:top-24 right-4 sm:right-8 z-40 select-none will-change-transform"
     >
-      <div className="relative">
-        {/* Speech Dialogue Bubble - ONLY SHOWN WHEN USER CLICKS THE BOT */}
-        {isTalking && speechText && (
-          <div className="absolute top-full right-0 mt-3 w-64 p-3 rounded-md bg-[#121414]/95 backdrop-blur-md border border-[#dfff00]/60 text-white shadow-xl pointer-events-auto transition-all animate-in fade-in zoom-in-95 duration-200 z-50">
-            <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#dfff00]"></span>
-                <span className="font-technical text-[10px] text-[#dfff00] font-bold uppercase tracking-wider">
-                  3D_BOT // ORBITAL_COMPANION
-                </span>
-              </div>
-              <button
-                onClick={e => {
-                  e.stopPropagation();
-                  setIsTalking(false);
-                }}
-                className="p-0.5 rounded text-white/50 hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-
-            <p className="text-[12px] font-mono text-[#e2e2e2] leading-relaxed mb-2.5">
-              {speechText}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
-              <button
-                onClick={e => {
-                  e.stopPropagation();
-                  const el = document.getElementById('section-work');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  if (onNavigateToProjects) onNavigateToProjects();
-                  setIsTalking(false);
-                }}
-                className="px-2 py-1 bg-[#dfff00]/15 hover:bg-[#dfff00] text-[#dfff00] hover:text-[#121414] rounded-xs font-technical text-[9px] uppercase tracking-wider font-bold transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                <span>Jump to Projects →</span>
-              </button>
-              <button
-                onClick={e => {
-                  e.stopPropagation();
-                  setIs3DFullscreen(true);
-                  setIsTalking(false);
-                }}
-                className="px-2 py-1 bg-white/10 hover:bg-white/20 text-white rounded-xs font-technical text-[9px] uppercase tracking-wider transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                <span>Fullscreen 3D Room</span>
-              </button>
-            </div>
-
-            <div className="absolute bottom-full right-8 w-0 h-0 border-x-6 border-x-transparent border-b-6 border-b-[#dfff00]/60" />
-          </div>
-        )}
-
-        {/* ======================================================== */}
-        {/* THREE.JS 3D BOT CANVAS MOUNT */}
-        {/* ======================================================== */}
-        <div
-          onClick={handleBotDirectClick}
-          className="relative w-[120px] h-[120px] cursor-pointer flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
-          title="Click to interact with the 3D Bot!"
-        >
-          <div ref={canvasMountRef} className="w-full h-full relative" />
-        </div>
+      <div
+        onClick={handleBotDirectClick}
+        className="relative w-[120px] h-[120px] cursor-pointer flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
+      >
+        <div ref={canvasMountRef} className="w-full h-full relative" />
       </div>
     </div>
   );
