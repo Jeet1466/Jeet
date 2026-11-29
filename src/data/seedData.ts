@@ -238,10 +238,10 @@ export const INITIAL_SYSTEM_CONFIG: SystemConfig = {
   activeNodes: 1492,
   latencyMs: 14,
   uptime: '99.99%',
-  githubUrl: 'https://github.com',
-  upworkUrl: 'https://upwork.com',
-  linkedinUrl: 'https://linkedin.com',
-  twitterUrl: 'https://x.com'
+  githubUrl: 'https://github.com/Jeet1466',
+  linkedinUrl: 'https://linkedin.com/in/jeet1466',
+  instagramUrl: 'https://instagram.com/jeet__1466',
+  email: 'pateljeet1466@gmail.com'
 };
 
 export const INITIAL_CONTACTS: ContactMessage[] = [

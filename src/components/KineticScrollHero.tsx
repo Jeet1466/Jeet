@@ -204,16 +204,28 @@ export const KineticScrollHero: React.FC = () => {
           </div>
         </div>
 
-        {/* Clean Bottom Scroll Down Text on 3D Stage */}
+        {/* Clean Text-Only Bottom Scroll Down Cue on 3D Stage */}
         <div
-          className={`absolute bottom-5 sm:bottom-7 inset-x-0 z-20 pointer-events-none flex flex-col items-center gap-2 transition-opacity duration-300 ${
-            visualProgress > 0.15 ? 'opacity-0' : 'opacity-100'
+          className={`absolute bottom-5 sm:bottom-8 inset-x-0 z-20 flex justify-center transition-all duration-300 ${
+            visualProgress > 0.12
+              ? 'opacity-0 translate-y-2 pointer-events-none'
+              : 'opacity-100 translate-y-0 pointer-events-auto'
           }`}
         >
-          <span className="font-technical text-[10px] sm:text-[11px] text-white/65 uppercase tracking-[0.25em]">
+          <button
+            type="button"
+            onClick={() => {
+              const track = heroTrackRef.current;
+              if (track) {
+                const targetY = track.offsetTop + track.offsetHeight - window.innerHeight;
+                window.scrollTo({ top: targetY, behavior: 'smooth' });
+              }
+            }}
+            aria-label="Scroll down to portfolio"
+            className="bg-transparent border-none px-3 py-1.5 cursor-pointer focus:outline-none font-technical text-[10px] sm:text-[11px] font-semibold text-white/75 hover:text-[#dfff00] uppercase tracking-[0.34em] transition-colors"
+          >
             Scroll Down
-          </span>
-          <div className="w-12 h-[1px] bg-gradient-to-r from-transparent via-[#dfff00]/65 to-transparent" />
+          </button>
         </div>
 
         {/* ======================================================== */}
@@ -249,7 +261,7 @@ export const KineticScrollHero: React.FC = () => {
                 </div>
                 <div className="text-[clamp(0.875rem,1.55vw,1.0625rem)] text-[#c6c9ab] leading-relaxed border-l-2 border-[#dfff00] pl-4 sm:pl-5 py-2.5 bg-gradient-to-r from-[#333535]/30 to-transparent">
                   {
-                    "I'm an Integrated M.Sc. IT student at Surat, Learning about technology, software development, and problem-solving. I enjoy exploring Web Development, AI/ML, and Cybersecurity while building practical projects and continuously expanding my skills. I'm driven by curiosity, a love for learning, and the ambition to turn ideas into meaningful solutions."}
+                    "I'm Jeet Patel, an Integrated M.Sc. IT student in Surat focused on technology, software engineering, and problem-solving. I build practical systems across Full-Stack Web Development, AI/ML, and Cybersecurity while continuously expanding my craft."}
                 </div>
               </div>
 

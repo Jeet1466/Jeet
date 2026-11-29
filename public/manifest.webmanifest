@@ -1,0 +1,21 @@
+{
+  "name": "Jeet Patel — Full-Stack, AI/ML & Systems Developer",
+  "short_name": "Jeet Patel",
+  "description": "Portfolio of Jeet Patel (Jeet), MScIT developer in Surat building AI/ML systems, full-stack web apps, 3D interfaces, and cybersecurity tools.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#121414",
+  "theme_color": "#121414",
+  "icons": [
+    {
+      "src": "/assets/aistudio/j_974d4ac1.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../data/store';
-import { Github, Linkedin, Twitter, Briefcase } from 'lucide-react';
+import { Github, Linkedin, Instagram, Mail } from 'lucide-react';
 import { MatrixBackground } from './MatrixBackground';
 import { clamp, smootherstep } from '../utils/math';
 
@@ -139,7 +139,7 @@ export const Footer: React.FC = () => {
             <ul className="font-technical text-[12px] text-[#c6c9ab] space-y-3 uppercase tracking-widest">
               <li>
                 <a
-                  href='https://github.com/Jeet1466'
+                  href={config.githubUrl && config.githubUrl !== 'https://github.com' ? config.githubUrl : 'https://github.com/Jeet1466'}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
@@ -149,17 +149,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <a
-                  href={config.upworkUrl || 'https://upwork.com'}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
-                >
-                  <Briefcase className="w-3.5 h-3.5" /> Upwork
-                </a>
-              </li>
-              <li>
-                <a
-                  href= 'https://linkedin.com/in/jeet1466'
+                  href={config.linkedinUrl && config.linkedinUrl !== 'https://linkedin.com' ? config.linkedinUrl : 'https://linkedin.com/in/jeet1466'}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
@@ -169,12 +159,21 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <a
-                  href={config.twitterUrl || 'https://x.com'}
+                  href={config.instagramUrl || 'https://instagram.com/jeet__1466'}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
                 >
-                  <Twitter className="w-3.5 h-3.5" /> Twitter / X
+                  <Instagram className="w-3.5 h-3.5" /> Instagram
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`mailto:${config.email || 'pateljeet1466@gmail.com'}`}
+                  aria-label="Send email to Jeet Patel"
+                  className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" /> Mail
                 </a>
               </li>
             </ul>

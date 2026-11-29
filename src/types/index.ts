@@ -33,6 +33,7 @@ export interface Project {
   repoName?: string;
   selected?: boolean;
   source?: 'github' | 'manual';
+  order?: number;
 }
 
 export type TopicInterest = 'All Systems' | 'AI & Architecture' | 'Kinetic UX' | 'Engineering Research';
@@ -81,7 +82,7 @@ export interface SystemConfig {
   latencyMs: number;
   uptime: string;
   githubUrl: string;
-  upworkUrl: string;
   linkedinUrl: string;
-  twitterUrl: string;
+  instagramUrl: string;
+  email: string;
 }

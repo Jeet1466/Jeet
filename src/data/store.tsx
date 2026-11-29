@@ -1,18 +1,42 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Project, Subscriber, NewsletterCampaign, SystemConfig, ScreenMode, TopicInterest, ContactMessage, ContactStatus } from '../types';
-import { INITIAL_PROJECTS, INITIAL_SUBSCRIBERS, INITIAL_CAMPAIGNS, INITIAL_SYSTEM_CONFIG, INITIAL_CONTACTS } from './seedData';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import {
+  Project,
+  Subscriber,
+  NewsletterCampaign,
+  SystemConfig,
+  ScreenMode,
+  TopicInterest,
+  ContactMessage,
+  ContactStatus
+} from '../types';
+import {
+  INITIAL_PROJECTS,
+  INITIAL_SUBSCRIBERS,
+  INITIAL_CAMPAIGNS,
+  INITIAL_SYSTEM_CONFIG,
+  INITIAL_CONTACTS
+} from './seedData';
 import {
   listenToProjects,
   listenToSubscribers,
   listenToContacts,
   syncProjectToCloud,
+  syncProjectsBatchToCloud,
   deleteProjectFromCloud,
   syncSubscriberToCloud,
   deleteSubscriberFromCloud,
   syncContactToCloud,
-  deleteContactFromCloud
+  deleteContactFromCloud,
+  sanitizeId
 } from '../lib/firestoreService';
 import { isFirebaseConfigured } from '../lib/firebase';
+import {
+  toggleProjectSelectedById,
+  setAllProjectsSelected,
+  mergeCloudProjectsPreservingOrder,
+  reorderProjectsList,
+  moveProjectById
+} from '../utils/projects';
 
 interface AppContextType {
   screen: ScreenMode;
@@ -22,7 +46,7 @@ interface AppContextType {
   campaigns: NewsletterCampaign[];
   contacts: ContactMessage[];
   config: SystemConfig;
-  
+
   // Database status
   dbStatus: 'connected' | 'syncing' | 'offline';
   lastSyncedAt: string;
@@ -31,12 +55,17 @@ interface AppContextType {
   // Project actions
   setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
   addProject: (project: Omit<Project, 'id' | 'updatedAt'>) => void;
+  addPreparedProject: (project: Project) => void;
+  addPreparedProjectsBatch: (newProjects: Project[]) => void;
+  syncProjectsBatch: (updatedProjects: Project[]) => void;
   updateProject: (id: string, updates: Partial<Project>) => void;
   deleteProject: (id: string) => void;
   toggleFeatured: (id: string) => void;
   toggleProjectSelection: (id: string) => void;
   selectAllProjects: (selected: boolean) => void;
-  
+  moveProject: (id: string, direction: 'up' | 'down') => void;
+  reorderProjects: (fromIndex: number, toIndex: number) => void;
+
   // Newsletter actions
   subscribe: (name: string, email: string, topic: TopicInterest) => { success: boolean; message: string };
   addSubscriber: (subscriber: { name: string; email: string; topic: TopicInterest; status?: 'ACTIVE' | 'UNSUBSCRIBED' }) => { success: boolean; message: string };
@@ -49,11 +78,11 @@ interface AppContextType {
   addContact: (data: { name: string; email: string; message: string; notes?: string }) => { id: string; success: boolean; message: string };
   updateContactStatus: (id: string, status: ContactStatus, notes?: string) => void;
   deleteContact: (id: string) => void;
-  
+
   // Config
   updateConfig: (updates: Partial<SystemConfig>) => void;
   resetToDefaults: () => void;
-  
+
   // Modals & 3D view states
   isAdminOpen: boolean;
   setIsAdminOpen: (open: boolean) => void;
@@ -125,16 +154,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.ownerName === 'NEHAL PATEL' || !parsed.ownerName) {
-          return { ...parsed, ownerName: 'Jeet Patel', titleRoles: INITIAL_SYSTEM_CONFIG.titleRoles };
-        }
-        return parsed;
+        return {
+          ...INITIAL_SYSTEM_CONFIG,
+          ...parsed,
+          ownerName: parsed.ownerName === 'NEHAL PATEL' || !parsed.ownerName ? 'Jeet Patel' : parsed.ownerName,
+          titleRoles:
+            parsed.ownerName === 'NEHAL PATEL' || !parsed.titleRoles
+              ? INITIAL_SYSTEM_CONFIG.titleRoles
+              : parsed.titleRoles,
+          githubUrl:
+            parsed.githubUrl && parsed.githubUrl !== 'https://github.com'
+              ? parsed.githubUrl
+              : INITIAL_SYSTEM_CONFIG.githubUrl,
+          linkedinUrl:
+            parsed.linkedinUrl && parsed.linkedinUrl !== 'https://linkedin.com'
+              ? parsed.linkedinUrl
+              : INITIAL_SYSTEM_CONFIG.linkedinUrl,
+          instagramUrl: parsed.instagramUrl || INITIAL_SYSTEM_CONFIG.instagramUrl,
+          email: parsed.email || INITIAL_SYSTEM_CONFIG.email,
+        };
       }
       return INITIAL_SYSTEM_CONFIG;
     } catch {
       return INITIAL_SYSTEM_CONFIG;
     }
   });
+
+  // Live refs so mutations never perform async side effects inside React state updaters
+  const projectsRef = useRef<Project[]>(projects);
+  projectsRef.current = projects;
+
+  const subscribersRef = useRef<Subscriber[]>(subscribers);
+  subscribersRef.current = subscribers;
+
+  const contactsRef = useRef<ContactMessage[]>(contacts);
+  contactsRef.current = contacts;
+
+  // Track in-flight local optimistic writes so out-of-band cloud snapshots never wipe them
+  const pendingProjectUpsertsRef = useRef<Map<string, Project>>(new Map());
+  const pendingProjectDeletesRef = useRef<Set<string>>(new Set());
 
   // Modals
   const [isAdminOpen, setIsAdminOpen] = useState(false);
@@ -156,11 +214,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const unsubscribeProjects = listenToProjects(
       cloudProjects => {
-        if (cloudProjects.length > 0) {
-          setProjects(cloudProjects);
-          setDbStatus('connected');
-          setLastSyncedAt(new Date().toLocaleTimeString());
-        }
+        const merged = mergeCloudProjectsPreservingOrder(
+          projectsRef.current,
+          cloudProjects,
+          pendingProjectUpsertsRef.current,
+          pendingProjectDeletesRef.current
+        );
+        projectsRef.current = merged;
+        setProjects(merged);
+        setDbStatus('connected');
+        setLastSyncedAt(new Date().toLocaleTimeString());
       },
       () => setDbStatus('offline')
     );
@@ -168,6 +231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubscribeSubscribers = listenToSubscribers(
       cloudSubscribers => {
         if (cloudSubscribers.length > 0) {
+          subscribersRef.current = cloudSubscribers;
           setSubscribers(cloudSubscribers);
           setDbStatus('connected');
           setLastSyncedAt(new Date().toLocaleTimeString());
@@ -179,6 +243,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubscribeContacts = listenToContacts(
       cloudContacts => {
         if (cloudContacts.length > 0) {
+          contactsRef.current = cloudContacts;
           setContacts(cloudContacts);
           setDbStatus('connected');
           setLastSyncedAt(new Date().toLocaleTimeString());
@@ -235,75 +300,182 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [config]);
 
+  // Helper to track pending project upserts and flush cleanly to Firestore
+  const persistSingleProject = (project: Project) => {
+    if (!isFirebaseConfigured) return;
+    pendingProjectDeletesRef.current.delete(project.id);
+    pendingProjectUpsertsRef.current.set(project.id, project);
+    syncProjectToCloud(project)
+      .then(() => {
+        if (pendingProjectUpsertsRef.current.get(project.id) === project) {
+          pendingProjectUpsertsRef.current.delete(project.id);
+        }
+        setLastSyncedAt(new Date().toLocaleTimeString());
+      })
+      .catch(() => {
+        setDbStatus('offline');
+      });
+  };
+
+  const persistBatchProjects = (batchProjects: Project[]) => {
+    if (!isFirebaseConfigured || batchProjects.length === 0) return;
+    batchProjects.forEach(p => {
+      pendingProjectDeletesRef.current.delete(p.id);
+      pendingProjectUpsertsRef.current.set(p.id, p);
+    });
+    syncProjectsBatchToCloud(batchProjects)
+      .then(() => {
+        batchProjects.forEach(p => {
+          if (pendingProjectUpsertsRef.current.get(p.id) === p) {
+            pendingProjectUpsertsRef.current.delete(p.id);
+          }
+        });
+        setLastSyncedAt(new Date().toLocaleTimeString());
+      })
+      .catch(() => {
+        setDbStatus('offline');
+      });
+  };
+
   // Project CRUD & Selection
   const toggleProjectSelection = (id: string) => {
-    setProjects(prev =>
-      prev.map(p => {
-        if (p.id === id) {
-          const updated = { ...p, selected: p.selected === false ? true : false };
-          syncProjectToCloud(updated);
-          return updated;
-        }
-        return p;
-      })
-    );
+    const { nextProjects, updatedProject } = toggleProjectSelectedById(projectsRef.current, id);
+    if (!updatedProject) return;
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistSingleProject(updatedProject);
   };
 
   const selectAllProjects = (selected: boolean) => {
-    setProjects(prev => {
-      const updated = prev.map(p => ({ ...p, selected }));
-      updated.forEach(p => syncProjectToCloud(p));
-      return updated;
-    });
+    const nextProjects = setAllProjectsSelected(projectsRef.current, selected);
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistBatchProjects(nextProjects);
+  };
+
+  const moveProject = (id: string, direction: 'up' | 'down') => {
+    const nextProjects = moveProjectById(projectsRef.current, id, direction);
+    if (nextProjects === projectsRef.current) return;
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistBatchProjects(nextProjects);
+  };
+
+  const reorderProjects = (fromIndex: number, toIndex: number) => {
+    const nextProjects = reorderProjectsList(projectsRef.current, fromIndex, toIndex);
+    if (nextProjects === projectsRef.current) return;
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistBatchProjects(nextProjects);
+  };
+
+  // Helper to ensure order indices stay sequential when new projects are prepended
+  const prependWithOrder = (items: Project[], existing: Project[]): { nextProjects: Project[]; reorderedAll: boolean } => {
+    const combined = [...items, ...existing];
+    const hasCustomOrder = existing.some(p => typeof p.order === 'number');
+    if (hasCustomOrder) {
+      return {
+        nextProjects: combined.map((p, idx) => ({ ...p, order: idx })),
+        reorderedAll: true
+      };
+    }
+    return { nextProjects: combined, reorderedAll: false };
   };
 
   // Project CRUD
   const addProject = (projectData: Omit<Project, 'id' | 'updatedAt'>) => {
     const newProject: Project = {
       ...projectData,
-      id: `proj-${Date.now()}`,
+      id: sanitizeId(`proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
       updatedAt: new Date().toISOString().split('T')[0],
       source: projectData.source || 'manual'
     };
-    setProjects(prev => [newProject, ...prev]);
-    syncProjectToCloud(newProject);
+    const { nextProjects, reorderedAll } = prependWithOrder([newProject], projectsRef.current);
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    if (reorderedAll) {
+      persistBatchProjects(nextProjects);
+    } else {
+      persistSingleProject(newProject);
+    }
+  };
+
+  const addPreparedProject = (project: Project) => {
+    const normalized: Project = { ...project, id: sanitizeId(project.id) };
+    const { nextProjects, reorderedAll } = prependWithOrder([normalized], projectsRef.current);
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    if (reorderedAll) {
+      persistBatchProjects(nextProjects);
+    } else {
+      persistSingleProject(normalized);
+    }
+  };
+
+  const addPreparedProjectsBatch = (newProjects: Project[]) => {
+    if (newProjects.length === 0) return;
+    const normalized = newProjects.map(p => ({ ...p, id: sanitizeId(p.id) }));
+    const { nextProjects, reorderedAll } = prependWithOrder(normalized, projectsRef.current);
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistBatchProjects(reorderedAll ? nextProjects : normalized);
+  };
+
+  const syncProjectsBatch = (updatedProjects: Project[]) => {
+    projectsRef.current = updatedProjects;
+    setProjects(updatedProjects);
+    persistBatchProjects(updatedProjects);
   };
 
   const updateProject = (id: string, updates: Partial<Project>) => {
-    setProjects(prev =>
-      prev.map(p => {
-        if (p.id === id) {
-          const updated = { ...p, ...updates, updatedAt: new Date().toISOString().split('T')[0] };
-          syncProjectToCloud(updated);
-          return updated;
-        }
-        return p;
-      })
-    );
+    let updatedItem: Project | null = null;
+    const nextProjects = projectsRef.current.map(p => {
+      if (p.id === id) {
+        updatedItem = { ...p, ...updates, updatedAt: new Date().toISOString().split('T')[0] };
+        return updatedItem;
+      }
+      return p;
+    });
+    if (!updatedItem) return;
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistSingleProject(updatedItem);
     if (selectedProject?.id === id) {
       setSelectedProject(prev => (prev ? { ...prev, ...updates } : null));
     }
   };
 
   const deleteProject = (id: string) => {
-    setProjects(prev => prev.filter(p => p.id !== id));
-    deleteProjectFromCloud(id);
+    const nextProjects = projectsRef.current.filter(p => p.id !== id);
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    pendingProjectUpsertsRef.current.delete(id);
+    pendingProjectDeletesRef.current.add(id);
+    if (isFirebaseConfigured) {
+      deleteProjectFromCloud(id)
+        .then(() => {
+          pendingProjectDeletesRef.current.delete(id);
+        })
+        .catch(() => setDbStatus('offline'));
+    }
     if (selectedProject?.id === id) {
       setSelectedProject(null);
     }
   };
 
   const toggleFeatured = (id: string) => {
-    setProjects(prev =>
-      prev.map(p => {
-        if (p.id === id) {
-          const updated = { ...p, featured: !p.featured };
-          syncProjectToCloud(updated);
-          return updated;
-        }
-        return p;
-      })
-    );
+    let updatedItem: Project | null = null;
+    const nextProjects = projectsRef.current.map(p => {
+      if (p.id === id) {
+        updatedItem = { ...p, featured: !p.featured };
+        return updatedItem;
+      }
+      return p;
+    });
+    if (!updatedItem) return;
+    projectsRef.current = nextProjects;
+    setProjects(nextProjects);
+    persistSingleProject(updatedItem);
   };
 
   // Newsletter
@@ -312,13 +484,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
       return { success: false, message: 'ERR_INVALID_DISPATCH_ADDRESS: Valid email required' };
     }
-    const exists = subscribers.some(s => s.email.toLowerCase() === trimmedEmail && s.status === 'ACTIVE');
+    const exists = subscribersRef.current.some(s => s.email.toLowerCase() === trimmedEmail && s.status === 'ACTIVE');
     if (exists) {
       return { success: false, message: 'DISPATCH_PROTOCOL: Node already registered in telemetry roster' };
     }
 
     const newSub: Subscriber = {
-      id: `sub-${Date.now()}`,
+      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       name: name.trim() || 'Anonymous Engineer',
       email: trimmedEmail,
       topic,
@@ -326,8 +498,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subscribedAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
     };
 
-    setSubscribers(prev => [newSub, ...prev]);
-    syncSubscriberToCloud(newSub);
+    const next = [newSub, ...subscribersRef.current];
+    subscribersRef.current = next;
+    setSubscribers(next);
+    if (isFirebaseConfigured) {
+      syncSubscriberToCloud(newSub).catch(() => setDbStatus('offline'));
+    }
     return { success: true, message: 'NODE_INITIALIZED: Connected to Kinetic Dispatch protocol' };
   };
 
@@ -336,13 +512,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
       return { success: false, message: 'Valid email required' };
     }
-    const exists = subscribers.some(s => s.email.toLowerCase() === trimmedEmail);
+    const exists = subscribersRef.current.some(s => s.email.toLowerCase() === trimmedEmail);
     if (exists) {
       return { success: false, message: 'Subscriber with this email address already exists' };
     }
 
     const newSub: Subscriber = {
-      id: `sub-${Date.now()}`,
+      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       name: data.name.trim() || 'Anonymous Engineer',
       email: trimmedEmail,
       topic: data.topic,
@@ -350,27 +526,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subscribedAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
     };
 
-    setSubscribers(prev => [newSub, ...prev]);
-    syncSubscriberToCloud(newSub);
+    const next = [newSub, ...subscribersRef.current];
+    subscribersRef.current = next;
+    setSubscribers(next);
+    if (isFirebaseConfigured) {
+      syncSubscriberToCloud(newSub).catch(() => setDbStatus('offline'));
+    }
     return { success: true, message: 'Subscriber added successfully' };
   };
 
   const updateSubscriberStatus = (id: string, status: 'ACTIVE' | 'UNSUBSCRIBED') => {
-    setSubscribers(prev =>
-      prev.map(s => {
-        if (s.id === id) {
-          const updated = { ...s, status };
-          syncSubscriberToCloud(updated);
-          return updated;
-        }
-        return s;
-      })
-    );
+    let updatedItem: Subscriber | null = null;
+    const next = subscribersRef.current.map(s => {
+      if (s.id === id) {
+        updatedItem = { ...s, status };
+        return updatedItem;
+      }
+      return s;
+    });
+    if (!updatedItem) return;
+    subscribersRef.current = next;
+    setSubscribers(next);
+    if (isFirebaseConfigured) {
+      syncSubscriberToCloud(updatedItem).catch(() => setDbStatus('offline'));
+    }
   };
 
   const deleteSubscriber = (id: string) => {
-    setSubscribers(prev => prev.filter(s => s.id !== id));
-    deleteSubscriberFromCloud(id);
+    const next = subscribersRef.current.filter(s => s.id !== id);
+    subscribersRef.current = next;
+    setSubscribers(next);
+    if (isFirebaseConfigured) {
+      deleteSubscriberFromCloud(id).catch(() => setDbStatus('offline'));
+    }
   };
 
   // Contact actions
@@ -384,7 +572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const newContact: ContactMessage = {
-      id: `cnt-${Date.now()}`,
+      id: `cnt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       name: trimmedName || 'Anonymous Inquirer',
       email: trimmedEmail,
       message: trimmedMessage,
@@ -393,33 +581,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       notes: data.notes || ''
     };
 
-    setContacts(prev => [newContact, ...prev]);
-    syncContactToCloud(newContact);
+    const next = [newContact, ...contactsRef.current];
+    contactsRef.current = next;
+    setContacts(next);
+    if (isFirebaseConfigured) {
+      syncContactToCloud(newContact).catch(() => setDbStatus('offline'));
+    }
     return { id: newContact.id, success: true, message: 'Inquiry received and logged to database.' };
   };
 
   const updateContactStatus = (id: string, status: ContactStatus, notes?: string) => {
-    setContacts(prev =>
-      prev.map(c => {
-        if (c.id === id) {
-          const updated = { ...c, status, notes: notes !== undefined ? notes : c.notes };
-          syncContactToCloud(updated);
-          return updated;
-        }
-        return c;
-      })
-    );
+    let updatedItem: ContactMessage | null = null;
+    const next = contactsRef.current.map(c => {
+      if (c.id === id) {
+        updatedItem = { ...c, status, notes: notes !== undefined ? notes : c.notes };
+        return updatedItem;
+      }
+      return c;
+    });
+    if (!updatedItem) return;
+    contactsRef.current = next;
+    setContacts(next);
+    if (isFirebaseConfigured) {
+      syncContactToCloud(updatedItem).catch(() => setDbStatus('offline'));
+    }
   };
 
   const deleteContact = (id: string) => {
-    setContacts(prev => prev.filter(c => c.id !== id));
-    deleteContactFromCloud(id);
+    const next = contactsRef.current.filter(c => c.id !== id);
+    contactsRef.current = next;
+    setContacts(next);
+    if (isFirebaseConfigured) {
+      deleteContactFromCloud(id).catch(() => setDbStatus('offline'));
+    }
   };
 
   const sendCampaign = (data: { subject: string; previewText: string; content: string; targetTopic: TopicInterest | 'All' }) => {
     const targetCount = data.targetTopic === 'All'
-      ? subscribers.filter(s => s.status === 'ACTIVE').length
-      : subscribers.filter(s => s.status === 'ACTIVE' && s.topic === data.targetTopic).length;
+      ? subscribersRef.current.filter(s => s.status === 'ACTIVE').length
+      : subscribersRef.current.filter(s => s.status === 'ACTIVE' && s.topic === data.targetTopic).length;
 
     const newCampaign: NewsletterCampaign = {
       id: `camp-${Date.now()}`,
@@ -447,9 +647,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetToDefaults = () => {
+    projectsRef.current = INITIAL_PROJECTS;
     setProjects(INITIAL_PROJECTS);
+    subscribersRef.current = INITIAL_SUBSCRIBERS;
     setSubscribers(INITIAL_SUBSCRIBERS);
     setCampaigns(INITIAL_CAMPAIGNS);
+    contactsRef.current = INITIAL_CONTACTS;
     setContacts(INITIAL_CONTACTS);
     setConfig(INITIAL_SYSTEM_CONFIG);
     localStorage.removeItem(STORAGE_KEYS.PROJECTS);
@@ -474,11 +677,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lastSyncedAt,
         isCloudConnected: isFirebaseConfigured,
         addProject,
+        addPreparedProject,
+        addPreparedProjectsBatch,
+        syncProjectsBatch,
         updateProject,
         deleteProject,
         toggleFeatured,
         toggleProjectSelection,
         selectAllProjects,
+        moveProject,
+        reorderProjects,
         subscribe,
         addSubscriber,
         updateSubscriberStatus,

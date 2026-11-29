@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { AppProvider, useApp } from './data/store';
 import { Navbar } from './components/Navbar';
 import { KineticScrollHero } from './components/KineticScrollHero';
@@ -17,48 +17,6 @@ import { KineticDesktop3D } from './components/KineticDesktop3D';
 import { FloatingBot } from './components/FloatingBot';
 import { AdminPanel } from './components/AdminPanel';
 import { X } from 'lucide-react';
-import { clamp } from './utils/math';
-
-const ScrollProgressLine: React.FC = () => {
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let rafId = 0;
-
-    const update = () => {
-      rafId = 0;
-      if (!barRef.current) return;
-      const doc = document.documentElement;
-      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-      const ratio = clamp(window.scrollY / maxScroll, 0, 1);
-      barRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
-    };
-
-    const onScroll = () => {
-      if (!rafId) rafId = requestAnimationFrame(update);
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    update();
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-    };
-  }, []);
-
-  return (
-    <div className="fixed top-0 left-0 right-0 h-[2px] z-[60] pointer-events-none bg-transparent">
-      <div
-        ref={barRef}
-        className="w-full h-full bg-gradient-to-r from-[#dfff00] via-[#00f0ff] to-[#dfff00] origin-left will-change-transform"
-        style={{ transform: 'scaleX(0)' }}
-      />
-    </div>
-  );
-};
 
 const MainContent: React.FC = () => {
   const {
@@ -67,8 +25,126 @@ const MainContent: React.FC = () => {
     isAdminOpen,
     setIsAdminOpen,
     is3DFullscreen,
-    setIs3DFullscreen
+    setIs3DFullscreen,
+    projects,
+    config,
   } = useApp();
+
+  // Dynamic canonical URL, OpenGraph URL, robots directive, and Schema.org JSON-LD sync
+  useEffect(() => {
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    const isAdminRoute = screen === 'admin' || isAdminOpen;
+
+    let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.rel = 'canonical';
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.href = canonicalUrl;
+
+    const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (ogUrl) {
+      ogUrl.content = canonicalUrl;
+    } else {
+      const meta = document.createElement('meta');
+      meta.setAttribute('property', 'og:url');
+      meta.content = canonicalUrl;
+      document.head.appendChild(meta);
+    }
+
+    const robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (robotsMeta) {
+      robotsMeta.content = isAdminRoute
+        ? 'noindex, nofollow'
+        : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+    }
+
+    const activeProjects = projects.filter((p) => p.selected !== false).slice(0, 12);
+    const sameAsLinks = [
+      'https://github.com/Jeet1466',
+      'https://linkedin.com/in/jeet1466',
+      'https://instagram.com/jeet__1466',
+      config.githubUrl,
+      config.linkedinUrl,
+      config.instagramUrl,
+    ].filter((url, idx, arr): url is string => Boolean(url && url !== 'https://github.com' && url !== 'https://linkedin.com' && arr.indexOf(url) === idx));
+
+    const structuredData = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Person',
+          '@id': `${canonicalUrl}#person`,
+          name: config.ownerName || 'Jeet Patel',
+          givenName: 'Jeet',
+          familyName: 'Patel',
+          alternateName: ['Jeet', 'Jeet1466'],
+          url: canonicalUrl,
+          email: `mailto:${config.email || 'pateljeet1466@gmail.com'}`,
+          jobTitle: 'Integrated MScIT Student, Full-Stack & AI/ML Developer',
+          description:
+            'Jeet Patel is an Integrated MScIT developer in Surat specializing in AI/ML systems, high-performance software architecture, Three.js 3D web experiences, and cybersecurity tooling.',
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: 'Surat',
+            addressRegion: 'Gujarat',
+            addressCountry: 'IN',
+          },
+          knowsAbout: [
+            'Artificial Intelligence',
+            'Machine Learning',
+            'Full-Stack Web Development',
+            'TypeScript',
+            'React',
+            'Node.js',
+            'Three.js',
+            'Cybersecurity',
+            'Systems Programming',
+          ],
+          sameAs: sameAsLinks,
+        },
+        {
+          '@type': 'WebSite',
+          '@id': `${canonicalUrl}#website`,
+          url: canonicalUrl,
+          name: config.ownerName || 'Jeet Patel',
+          alternateName: ['Jeet', 'Jeet Patel Portfolio', 'Jeet1466'],
+          publisher: { '@id': `${canonicalUrl}#person` },
+        },
+        {
+          '@type': 'ProfilePage',
+          '@id': `${canonicalUrl}#profilepage`,
+          url: canonicalUrl,
+          name: `${config.ownerName || 'Jeet Patel'} — Full-Stack, AI/ML & Systems Developer`,
+          mainEntity: { '@id': `${canonicalUrl}#person` },
+          isPartOf: { '@id': `${canonicalUrl}#website` },
+        },
+        {
+          '@type': 'ItemList',
+          name: 'Featured Engineering Projects',
+          itemListElement: activeProjects.map((project, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'SoftwareSourceCode',
+              name: project.title,
+              description: project.detailedOverview || project.description,
+              programmingLanguage: project.language || 'TypeScript',
+              codeRepository: project.githubUrl || undefined,
+              url: project.liveUrl || project.githubUrl || canonicalUrl,
+              author: { '@id': `${canonicalUrl}#person` },
+            },
+          })),
+        },
+      ],
+    };
+
+    const ldScript = document.getElementById('seo-structured-data');
+    if (ldScript) {
+      ldScript.textContent = JSON.stringify(structuredData);
+    }
+  }, [screen, isAdminOpen, projects, config]);
 
   // URL hash (#admin or ?admin) and keyboard shortcut (Ctrl+Shift+A / Alt+A) handler
   useEffect(() => {
@@ -115,10 +191,7 @@ const MainContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#121414] text-[#e2e2e2] flex flex-col relative selection:bg-[#dfff00] selection:text-[#121414]">
-      {/* Top Global Scroll Progress Line */}
-      <ScrollProgressLine />
-
-      {/* Interactive Global Floating Bot Companion (follows user across entire web) */}
+      {/* Interactive Global Floating Bot Companion */}
       <FloatingBot />
 
       {/* Top Fixed Navigation Bar */}

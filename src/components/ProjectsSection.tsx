@@ -58,6 +58,35 @@ export const ProjectsSection: React.FC = () => {
 
   const totalCards = filteredProjects.length;
 
+  // Trim stale ref slots and clamp activeIndex whenever filteredProjects changes
+  useEffect(() => {
+    slideRefs.current.length = totalCards;
+    cardRefs.current.length = totalCards;
+    tiltRefs.current.length = totalCards;
+    sheenRefs.current.length = totalCards;
+    cursorSpotRefs.current.length = totalCards;
+    imageRefs.current.length = totalCards;
+    metricsRefs.current.length = totalCards;
+    mobileCardRefs.current.length = totalCards;
+    mobileImageRefs.current.length = totalCards;
+    mobileBarRefs.current.length = totalCards;
+    mobileSpotRefs.current.length = totalCards;
+
+    if (totalCards === 0) {
+      activeIndexRef.current = 0;
+      setActiveIndex(0);
+      visualProgressRef.current = 0;
+      targetProgressRef.current = 0;
+      return;
+    }
+
+    if (activeIndexRef.current >= totalCards) {
+      const clamped = totalCards - 1;
+      activeIndexRef.current = clamped;
+      setActiveIndex(clamped);
+    }
+  }, [filteredProjects, totalCards]);
+
   // Apply 60fps tight-gap horizontal coverflow + 3D Z-depth + velocity lean + multi-layer parallax (Desktop)
   const applyDesktopVisuals = useCallback(
     (p: number, velocity: number, reducedMotion: boolean) => {
@@ -227,7 +256,7 @@ export const ProjectsSection: React.FC = () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleResize);
     };
-  }, [isDesktop, totalCards, applyDesktopVisuals]);
+  }, [isDesktop, filteredProjects, totalCards, applyDesktopVisuals]);
 
   // Mobile/Tablet vertical scroll-driven 3D entrance & parallax effects (full card always visible!)
   useEffect(() => {
@@ -259,8 +288,9 @@ export const ProjectsSection: React.FC = () => {
       let bestFocus = -1;
       const centerTarget = vh * 0.5;
 
-      mobileCardRefs.current.forEach((card, idx) => {
-        if (!card) return;
+      for (let idx = 0; idx < totalCards; idx++) {
+        const card = mobileCardRefs.current[idx];
+        if (!card) continue;
         const rect = card.getBoundingClientRect();
         const cardCenter = rect.top + rect.height * 0.5;
         const normDist = (cardCenter - centerTarget) / (vh * 0.85);
@@ -303,7 +333,7 @@ export const ProjectsSection: React.FC = () => {
           const imgShift = clamp(normDist * -16, -18, 18);
           img.style.transform = `translate3d(0, ${imgShift.toFixed(2)}px, 0) scale(1.09)`;
         }
-      });
+      }
 
       if (bestIdx !== activeIndexRef.current) {
         activeIndexRef.current = bestIdx;
@@ -438,22 +468,18 @@ export const ProjectsSection: React.FC = () => {
         {/* Left Column */}
         <div className="lg:col-span-7 space-y-2.5">
           <div>
-            <h3 className="font-display text-[20px] sm:text-[26px] md:text-[30px] font-black text-white uppercase tracking-tight leading-tight mb-1.5">
+            <h3 className="font-display text-[20px] sm:text-[26px] md:text-[30px] font-black text-white uppercase tracking-tight leading-tight mb-2.5">
               {project.title}
             </h3>
 
-            <p className="text-[13px] sm:text-[13.5px] text-[#e2e2e2] leading-relaxed font-normal mb-2.5">
-              {project.description}
-            </p>
-
-            {project.detailedOverview && (
+            {(project.detailedOverview || project.description) && (
               <div className="p-2.5 sm:p-3 rounded-sm bg-[#0e1010] border border-white/10 mb-2.5">
                 <h4 className="font-technical text-[10px] text-[#dfff00] uppercase tracking-widest mb-1 flex items-center gap-1.5 font-bold">
                   <Layers className="w-3 h-3" />
                   <span>Architectural Specifications</span>
                 </h4>
                 <p className="text-[11.5px] sm:text-[12px] text-[#c6c9ab] leading-relaxed">
-                  {project.detailedOverview}
+                  {project.detailedOverview || project.description}
                 </p>
               </div>
             )}
@@ -620,6 +646,21 @@ export const ProjectsSection: React.FC = () => {
           </div>
 
           {/* Full-Height Vertical Cards Stack (tight gap, 100% of every card visible) */}
+          {filteredProjects.length === 0 ? (
+            <div className="rounded-md border border-white/10 bg-[#151818]/90 p-8 text-center">
+              <p className="font-technical text-xs text-neutral-400 uppercase tracking-wider">
+                No active projects available in {filter === 'ALL' ? 'the showcase' : `${filter}`}.
+              </p>
+              {filter !== 'ALL' && (
+                <button
+                  onClick={() => setFilter('ALL')}
+                  className="mt-3 px-4 py-1.5 bg-[#dfff00] text-[#121414] font-technical text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer"
+                >
+                  Show All Projects
+                </button>
+              )}
+            </div>
+          ) : (
           <div className="flex flex-col gap-4 sm:gap-5">
             {filteredProjects.map((project, index) => {
               const isCentered = activeIndex === index;
@@ -662,6 +703,7 @@ export const ProjectsSection: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
       </section>
     );
@@ -747,6 +789,21 @@ export const ProjectsSection: React.FC = () => {
 
         {/* 2. HORIZONTAL SLIDING CARDS TRACK (Tight 16px-20px gap between cards!) */}
         <div className="relative z-10 w-full flex-1 flex items-center overflow-hidden my-auto py-1">
+          {filteredProjects.length === 0 ? (
+            <div className="max-w-lg mx-auto rounded-md border border-white/10 bg-[#151818]/90 p-8 text-center">
+              <p className="font-technical text-xs text-neutral-400 uppercase tracking-wider">
+                No active projects available in {filter === 'ALL' ? 'the showcase' : `${filter}`}.
+              </p>
+              {filter !== 'ALL' && (
+                <button
+                  onClick={() => setFilter('ALL')}
+                  className="mt-3 px-4 py-1.5 bg-[#dfff00] text-[#121414] font-technical text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer"
+                >
+                  Show All Projects
+                </button>
+              )}
+            </div>
+          ) : (
           <div ref={trackRef} className="flex h-full items-center gap-4 xl:gap-5 will-change-transform">
             {filteredProjects.map((project, index) => {
               const isCentered = activeIndex === index;
@@ -819,6 +876,7 @@ export const ProjectsSection: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
 
         {/* 3. BOTTOM PROGRESS BAR & JUMP DOTS */}
