@@ -70,21 +70,26 @@ const MainContent: React.FC = () => {
       config.instagramUrl,
     ].filter((url, idx, arr): url is string => Boolean(url && url !== 'https://github.com' && url !== 'https://linkedin.com' && arr.indexOf(url) === idx));
 
+    const ownerName = config.ownerName || 'Jeet Patel';
+    document.title = isAdminRoute
+      ? `${ownerName} — System Architect Admin`
+      : `${ownerName} (JeetPatel) — Full-Stack, AI/ML & Systems Dev`;
+
     const structuredData = {
       '@context': 'https://schema.org',
       '@graph': [
         {
           '@type': 'Person',
           '@id': `${canonicalUrl}#person`,
-          name: config.ownerName || 'Jeet Patel',
+          name: ownerName,
           givenName: 'Jeet',
           familyName: 'Patel',
-          alternateName: ['Jeet', 'Jeet1466'],
+          alternateName: ['Jeet', 'jeetpatel', 'JeetPatel', 'Jeet1466'],
           url: canonicalUrl,
           email: `mailto:${config.email || 'pateljeet1466@gmail.com'}`,
           jobTitle: 'Integrated MScIT Student, Full-Stack & AI/ML Developer',
           description:
-            'Jeet Patel is an Integrated MScIT developer in Surat specializing in AI/ML systems, high-performance software architecture, Three.js 3D web experiences, and cybersecurity tooling.',
+            'Jeet Patel (Jeet / jeetpatel) is an Integrated MScIT developer in Surat specializing in AI/ML systems, high-performance software architecture, Three.js 3D web experiences, and cybersecurity tooling.',
           address: {
             '@type': 'PostalAddress',
             addressLocality: 'Surat',
@@ -108,15 +113,15 @@ const MainContent: React.FC = () => {
           '@type': 'WebSite',
           '@id': `${canonicalUrl}#website`,
           url: canonicalUrl,
-          name: config.ownerName || 'Jeet Patel',
-          alternateName: ['Jeet', 'Jeet Patel Portfolio', 'Jeet1466'],
+          name: ownerName,
+          alternateName: ['Jeet', 'jeetpatel', 'JeetPatel', 'Jeet Patel Portfolio', 'Jeet1466'],
           publisher: { '@id': `${canonicalUrl}#person` },
         },
         {
           '@type': 'ProfilePage',
           '@id': `${canonicalUrl}#profilepage`,
           url: canonicalUrl,
-          name: `${config.ownerName || 'Jeet Patel'} — Full-Stack, AI/ML & Systems Developer`,
+          name: `${ownerName} (JeetPatel) — Full-Stack, AI/ML & Systems Dev`,
           mainEntity: { '@id': `${canonicalUrl}#person` },
           isPartOf: { '@id': `${canonicalUrl}#website` },
         },

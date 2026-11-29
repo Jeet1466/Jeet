@@ -1,49 +1,39 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as THREE from 'three';
 import { Send, X, Trash2, Bot } from 'lucide-react';
 import { useApp } from '../data/store';
+import { AssistantAction, ConversationContext, generateLocalPortfolioReply } from '../utils/portfolioAssistant';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'model';
   text: string;
-  isError?: boolean;
+  actions?: AssistantAction[];
+  followUps?: string[];
 }
 
-const STARTER_PROMPTS = ['Projects?', 'Tech stack?', 'About Jeet?'];
+const STARTER_PROMPTS = ['Projects?', 'Tech stack?', 'About Jeet?', 'Contact?'];
 
 const INITIAL_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'model',
-  text: "Hi! Ask me about Jeet Patel's projects, skills, or how to reach him.",
+  text: "Hi! I'm Fides. Ask me about Jeet Patel's projects, skills, or how to reach him.",
+  followUps: STARTER_PROMPTS,
 };
 
 export const FloatingBot: React.FC = () => {
-  const { projects } = useApp();
+  const { projects, config, setIsContactOpen } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const botTriggerRef = useRef<HTMLButtonElement>(null);
   const canvasMountRef = useRef<HTMLDivElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const [expression, setExpression] = useState('( ^ _ ^ )');
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [inputText, setInputText] = useState('');
-  const [isSending, setIsSending] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
-
-  const liveProjectContext = useMemo(() => {
-    return projects
-      .filter((p) => p.selected !== false)
-      .slice(0, 12)
-      .map((p, idx) => {
-        const specs = p.detailedOverview || p.description || '';
-        const tags = (p.tags || []).slice(0, 5).join(', ');
-        return `${idx + 1}. ${p.title} (${p.category}${p.language ? `, ${p.language}` : ''}): ${specs}${tags ? ` [${tags}]` : ''}`;
-      })
-      .join('\n');
-  }, [projects]);
+  const [conversationContext, setConversationContext] = useState<ConversationContext>({});
 
   const droneGroupRef = useRef<THREE.Group | null>(null);
   const droneRingsRef = useRef<THREE.Group | null>(null);
@@ -77,7 +67,7 @@ export const FloatingBot: React.FC = () => {
     if (isChatOpen && threadRef.current) {
       threadRef.current.scrollTop = threadRef.current.scrollHeight;
     }
-  }, [messages, isChatOpen, isSending]);
+  }, [messages, isChatOpen]);
 
   useEffect(() => {
     if (!isChatOpen) return;
@@ -91,10 +81,6 @@ export const FloatingBot: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isChatOpen]);
-
-  useEffect(() => {
-    return () => abortControllerRef.current?.abort();
-  }, []);
 
   const drawFace = useCallback((faceText: string, offsetX = 0, offsetY = 0) => {
     const canvas = eyeCanvasRef.current;
@@ -308,10 +294,21 @@ export const FloatingBot: React.FC = () => {
     setIsChatOpen((prev) => !prev);
   }, [expressions]);
 
+  const handleActionClick = useCallback(
+    (action: AssistantAction) => {
+      if (action.type === 'contact') {
+        setIsContactOpen(true);
+      } else if (action.type === 'scroll' && action.targetId) {
+        document.getElementById(action.targetId)?.scrollIntoView({ behavior: 'smooth' });
+      }
+    },
+    [setIsContactOpen]
+  );
+
   const sendMessage = useCallback(
-    async (textOverride?: string) => {
+    (textOverride?: string) => {
       const text = (textOverride ?? inputText).trim();
-      if (!text || isSending) return;
+      if (!text) return;
 
       if (!textOverride) setInputText('');
 
@@ -321,60 +318,32 @@ export const FloatingBot: React.FC = () => {
         text,
       };
 
-      const historyPayload = [...messages.filter((m) => m.id !== 'welcome' && !m.isError), userMsg].map(
-        (m) => ({ role: m.role, text: m.text })
-      );
-
-      setMessages((prev) => [...prev, userMsg]);
-      setIsSending(true);
-      setExpression('( •̀ ω •́ )✧');
-
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: historyPayload,
-            projectContext: liveProjectContext,
-          }),
-          signal: controller.signal,
-        });
-
-        const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
-
-        if (!res.ok || !data.reply) {
-          throw new Error(data.error || `Request failed (${res.status})`);
-        }
-
-        setMessages((prev) => [
-          ...prev,
-          { id: `bot-${Date.now()}`, role: 'model', text: data.reply! },
-        ]);
-        setExpression('( ◕ ‿ ◕ )');
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        const msg = err instanceof Error ? err.message : 'Unable to get a response right now.';
-        setMessages((prev) => [
-          ...prev,
-          { id: `err-${Date.now()}`, role: 'model', text: msg, isError: true },
-        ]);
-        setExpression('( ⊙ o ⊙ )');
-      } finally {
-        setIsSending(false);
-        abortControllerRef.current = null;
+      const reply = generateLocalPortfolioReply(text, projects, config, conversationContext);
+      if (reply.contextUpdate) {
+        setConversationContext((prev) => ({ ...prev, ...reply.contextUpdate }));
       }
+      setMessages((prev) => [
+        ...prev,
+        userMsg,
+        {
+          id: `bot-${Date.now()}`,
+          role: 'model',
+          text: reply.text,
+          actions: reply.actions,
+          followUps: reply.followUps,
+        },
+      ]);
+      setExpression('( ◕ ‿ ◕ )');
     },
-    [inputText, isSending, messages, liveProjectContext]
+    [inputText, projects, config, conversationContext]
   );
 
   const handleClearChat = () => {
-    abortControllerRef.current?.abort();
-    setIsSending(false);
     setMessages([INITIAL_MESSAGE]);
+    setConversationContext({});
   };
+
+  const activeFollowUps = messages[messages.length - 1]?.followUps || STARTER_PROMPTS;
 
   return (
     <div
@@ -387,7 +356,7 @@ export const FloatingBot: React.FC = () => {
         type="button"
         onClick={handleBotClick}
         aria-label={isChatOpen ? 'Close Chat' : 'Open Chat'}
-        title={isChatOpen ? 'Close chat' : 'Chat with KineticBot'}
+        title={isChatOpen ? 'Close chat' : 'Chat with Fides'}
         className="relative w-[104px] h-[104px] cursor-pointer flex items-center justify-center transition-transform hover:scale-105 active:scale-95 bg-transparent border-none p-0 focus:outline-none"
       >
         <div ref={canvasMountRef} className="w-full h-full pointer-events-none" />
@@ -396,14 +365,14 @@ export const FloatingBot: React.FC = () => {
       {/* Clean, Minimal Chat Window */}
       {isChatOpen && (
         <div
-          className="mt-2 w-[calc(100vw-1.5rem)] sm:w-[336px] max-h-[min(65vh,430px)] bg-[#101213]/95 border border-[#dfff00]/35 rounded-sm shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden backdrop-blur-xl select-text"
+          className="mt-2 w-[calc(100vw-1.5rem)] sm:w-[348px] max-h-[min(65vh,450px)] bg-[#101213]/95 border border-[#dfff00]/35 rounded-sm shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden backdrop-blur-xl select-text"
         >
           {/* Header */}
-          <div className="px-3.5 py-2.5 border-b border-white/10 bg-[#151819] flex items-center justify-between shrink-0">
+          <div className="px-3.5 py-2.5 border-b border-white/10 bg-[#151819] flex items-center justify-between shrink-0 gap-2">
             <div className="flex items-center gap-2">
               <Bot className="w-4 h-4 text-[#dfff00]" />
               <span className="font-technical text-[11px] font-bold text-white uppercase tracking-wider">
-                KINETIC BOT
+                FIDES
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]" />
             </div>
@@ -438,36 +407,52 @@ export const FloatingBot: React.FC = () => {
               return (
                 <div
                   key={msg.id}
-                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                  className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} gap-1.5`}
                 >
                   <div
                     className={`max-w-[85%] px-3 py-2 rounded-xs text-xs leading-relaxed whitespace-pre-wrap break-words ${
                       isUser
                         ? 'bg-[#dfff00] text-[#121414] font-medium'
-                        : msg.isError
-                        ? 'bg-rose-950/50 border border-rose-500/40 text-rose-200'
                         : 'bg-[#181b1c] border border-white/10 text-neutral-200'
                     }`}
                   >
                     {msg.text}
                   </div>
+                  {!isUser && msg.actions && msg.actions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 max-w-[88%]">
+                      {msg.actions.map((action, idx) =>
+                        action.type === 'link' && action.url ? (
+                          <a
+                            key={`${msg.id}-act-${idx}`}
+                            href={action.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[10px] font-technical px-2 py-1 bg-[#141718] hover:bg-[#dfff00] border border-[#dfff00]/30 text-[#dfff00] hover:text-[#121414] rounded-xs transition-colors"
+                          >
+                            {action.label} ↗
+                          </a>
+                        ) : (
+                          <button
+                            key={`${msg.id}-act-${idx}`}
+                            type="button"
+                            onClick={() => handleActionClick(action)}
+                            className="text-[10px] font-technical px-2 py-1 bg-[#141718] hover:bg-[#dfff00] border border-[#dfff00]/30 text-[#dfff00] hover:text-[#121414] rounded-xs transition-colors cursor-pointer"
+                          >
+                            {action.label}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
-
-            {isSending && (
-              <div className="flex justify-start">
-                <div className="px-3 py-2 rounded-xs bg-[#181b1c] border border-white/10 text-neutral-400 font-technical text-[10px]">
-                  Thinking...
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Quick Starter Chips on Fresh Chat */}
-          {messages.length <= 1 && !isSending && (
+          {/* Dynamic Follow-up & Starter Chips */}
+          {activeFollowUps.length > 0 && (
             <div className="px-3 pb-2 flex flex-wrap gap-1.5 shrink-0">
-              {STARTER_PROMPTS.map((prompt) => (
+              {activeFollowUps.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -493,13 +478,12 @@ export const FloatingBot: React.FC = () => {
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ask a question..."
-              disabled={isSending}
+              placeholder="Ask Fides..."
               className="flex-1 bg-[#1b1e20] border border-white/15 focus:border-[#dfff00]/60 rounded-xs px-3 py-1.5 text-xs text-white placeholder:text-neutral-500 focus:outline-none"
             />
             <button
               type="submit"
-              disabled={isSending || !inputText.trim()}
+              disabled={!inputText.trim()}
               aria-label="Send message"
               className="p-2 bg-[#dfff00] text-[#121414] hover:bg-[#ccee00] disabled:opacity-40 disabled:pointer-events-none rounded-xs transition-colors cursor-pointer shrink-0"
             >

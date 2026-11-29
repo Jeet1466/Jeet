@@ -2,6 +2,6 @@
   "name": "Kinetic Portfolio & System Architect Admin",
   "description": "High-performance Cyberpunk Minimalist portfolio with interactive 3D Coder Room Battlestation and Project Architecture Showcase.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
 

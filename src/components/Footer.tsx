@@ -100,10 +100,10 @@ export const Footer: React.FC = () => {
           {/* Brand Info */}
           <div ref={brandRef} className="md:col-span-2 will-change-transform">
             <div className="font-display text-[26px] text-[#dfff00] tracking-tighter uppercase font-bold mb-4">
-              Jeet Patel
+              Jeet Patel <span className="text-white/40 text-[16px] font-technical tracking-normal lowercase">// jeetpatel</span>
             </div>
             <p className="text-[14px] text-[#c6c9ab] max-w-md mb-6 leading-relaxed">
-              Building high-performance interfaces and architecting scalable systems. Bridging the gap between human needs and technical capabilities.
+              Portfolio of Jeet Patel (Jeet / jeetpatel) — building high-performance interfaces and architecting scalable Full-Stack, AI/ML, and Cybersecurity systems.
             </p>
           </div>
 
