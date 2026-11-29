@@ -71,9 +71,7 @@ const MainContent: React.FC = () => {
     ].filter((url, idx, arr): url is string => Boolean(url && url !== 'https://github.com' && url !== 'https://linkedin.com' && arr.indexOf(url) === idx));
 
     const ownerName = config.ownerName || 'Jeet Patel';
-    document.title = isAdminRoute
-      ? `${ownerName} — System Architect Admin`
-      : `${ownerName} (JeetPatel) — Full-Stack, AI/ML & Systems Dev`;
+    document.title = ownerName;
 
     const structuredData = {
       '@context': 'https://schema.org',
