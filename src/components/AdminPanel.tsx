@@ -714,10 +714,10 @@ export const AdminPanel: React.FC = () => {
         />
 
         {/* Ambient Subtle Radial Glow */}
-        <div className="absolute w-[500px] h-[500px] rounded-full bg-[#dfff00]/5 blur-[120px] pointer-events-none" />
+        <div className="absolute w-[680px] h-[680px] rounded-full bg-[radial-gradient(circle,rgba(223,255,0,0.06)_0%,transparent_70%)] pointer-events-none" />
 
         {/* Auth Box Container */}
-        <div className="relative w-full max-w-md bg-[#121516] border border-white/10 rounded-sm p-6 sm:p-8 shadow-2xl z-10 backdrop-blur-md">
+        <div className="relative w-full max-w-md bg-[#121516] border border-white/10 rounded-sm p-6 sm:p-8 shadow-2xl z-10">
           {/* Top Security Header */}
           <div className="flex items-center justify-between pb-5 border-b border-white/10 mb-6">
             <div className="flex items-center gap-2.5">

@@ -94,6 +94,11 @@ interface AppContextType {
   setIsTelemetryOpen: (open: boolean) => void;
   is3DFullscreen: boolean;
   setIs3DFullscreen: (full: boolean) => void;
+
+  // Theme state (default dark)
+  theme: 'dark' | 'light';
+  setTheme: (theme: 'dark' | 'light') => void;
+  toggleTheme: () => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -103,11 +108,22 @@ const STORAGE_KEYS = {
   SUBSCRIBERS: 'kinetic_subscribers_v5',
   CAMPAIGNS: 'kinetic_campaigns_v5',
   CONTACTS: 'kinetic_contacts_v2',
-  CONFIG: 'kinetic_config_v6'
+  CONFIG: 'kinetic_config_v6',
+  THEME: 'kinetic_theme_v1'
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [screen, setScreen] = useState<ScreenMode>('portfolio');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+
   const [dbStatus, setDbStatus] = useState<'connected' | 'syncing' | 'offline'>(
     isFirebaseConfigured ? 'syncing' : 'offline'
   );
@@ -299,6 +315,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Storage failed', e);
     }
   }, [config]);
+
+  const themeTransitionTimerRef = useRef<number | null>(null);
+  const didMountThemeRef = useRef(false);
+
+  // Sync theme class on <html>, localStorage, and theme-color meta with scoped smooth crossfade
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    const root = document.documentElement;
+
+    if (didMountThemeRef.current) {
+      root.classList.add('theme-transitioning');
+      if (themeTransitionTimerRef.current !== null) {
+        window.clearTimeout(themeTransitionTimerRef.current);
+      }
+      // Force style commit before toggling class so every surface animates synchronously
+      void root.offsetHeight;
+      themeTransitionTimerRef.current = window.setTimeout(() => {
+        root.classList.remove('theme-transitioning');
+        themeTransitionTimerRef.current = null;
+      }, 720);
+    } else {
+      didMountThemeRef.current = true;
+    }
+
+    root.classList.toggle('dark', isDark);
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) {
+      meta.content = isDark ? '#121414' : '#F9FBE5';
+    }
+    try {
+      localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    } catch (e) {
+      console.warn('Theme storage failed', e);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (themeTransitionTimerRef.current !== null) {
+        window.clearTimeout(themeTransitionTimerRef.current);
+      }
+      document.documentElement.classList.remove('theme-transitioning');
+    };
+  }, []);
 
   // Helper to track pending project upserts and flush cleanly to Firestore
   const persistSingleProject = (project: Project) => {
@@ -707,7 +767,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isTelemetryOpen,
         setIsTelemetryOpen,
         is3DFullscreen,
-        setIs3DFullscreen
+        setIs3DFullscreen,
+        theme,
+        setTheme,
+        toggleTheme
       }}
     >
       {children}

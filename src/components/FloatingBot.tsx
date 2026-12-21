@@ -22,7 +22,7 @@ const INITIAL_MESSAGE: ChatMessage = {
 };
 
 export const FloatingBot: React.FC = () => {
-  const { projects, config, setIsContactOpen } = useApp();
+  const { projects, config, setIsContactOpen, theme } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const botTriggerRef = useRef<HTMLButtonElement>(null);
   const canvasMountRef = useRef<HTMLDivElement>(null);
@@ -37,8 +37,12 @@ export const FloatingBot: React.FC = () => {
 
   const droneGroupRef = useRef<THREE.Group | null>(null);
   const droneRingsRef = useRef<THREE.Group | null>(null);
+  const ring1MatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const ring2MatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const eyeTexRef = useRef<THREE.CanvasTexture | null>(null);
   const eyeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const themeRef = useRef(theme);
+  const expressionRef = useRef(expression);
   const targetRotationRef = useRef({ x: 0, y: 0 });
   const eyeOffsetRef = useRef({ x: 0, y: 0 });
   const isSpinningRef = useRef(0);
@@ -116,6 +120,13 @@ export const FloatingBot: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    themeRef.current = theme;
+    if (ring1MatRef.current) ring1MatRef.current.color.set('#dfff00');
+    if (ring2MatRef.current) ring2MatRef.current.color.set('#00e5ff');
+    drawFace(expressionRef.current, eyeOffsetRef.current.x, eyeOffsetRef.current.y);
+  }, [theme, drawFace]);
+
+  useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
@@ -126,9 +137,23 @@ export const FloatingBot: React.FC = () => {
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 20);
     camera.position.set(0, 0, 2.35);
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    let isSoftwareGl = false;
+    try {
+      const probeCanvas = document.createElement('canvas');
+      const probeGl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+      if (probeGl) {
+        const dbg = probeGl.getExtension('WEBGL_debug_renderer_info');
+        const info = dbg ? String(probeGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+        isSoftwareGl = /swiftshader|llvmpipe|software/i.test(info);
+        probeGl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {
+      isSoftwareGl = false;
+    }
+
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: !isSoftwareGl, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
@@ -199,15 +224,19 @@ export const FloatingBot: React.FC = () => {
     droneRingsRef.current = ringsGroup;
     droneGroup.add(ringsGroup);
 
+    const ring1Mat = new THREE.MeshBasicMaterial({ color: 0xdfff00 });
+    ring1MatRef.current = ring1Mat;
     const ring1 = new THREE.Mesh(
       new THREE.TorusGeometry(0.58, 0.02, 16, 48),
-      new THREE.MeshBasicMaterial({ color: 0xdfff00 })
+      ring1Mat
     );
     ringsGroup.add(ring1);
 
+    const ring2Mat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    ring2MatRef.current = ring2Mat;
     const ring2 = new THREE.Mesh(
       new THREE.TorusGeometry(0.68, 0.016, 16, 48),
-      new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+      ring2Mat
     );
     ring2.rotation.x = Math.PI / 3;
     ringsGroup.add(ring2);
@@ -216,16 +245,63 @@ export const FloatingBot: React.FC = () => {
     botLight.position.set(0, -0.25, 0);
     droneGroup.add(botLight);
 
+    const gl = renderer.getContext();
     let frameId = 0;
+    let disposed = false;
+    let isTimer = false;
     const startTime = performance.now();
     let lastTime = startTime;
 
+    const scheduleNext = () => {
+      if (disposed || document.hidden) return;
+      if (isSoftwareGl && typeof (gl as WebGL2RenderingContext).fenceSync === 'function') {
+        const gl2 = gl as WebGL2RenderingContext;
+        const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        const poll = () => {
+          if (disposed) {
+            if (sync) gl2.deleteSync(sync);
+            return;
+          }
+          if (!sync || gl2.getSyncParameter(sync, gl2.SYNC_STATUS) === gl2.SIGNALED) {
+            if (sync) gl2.deleteSync(sync);
+            isTimer = true;
+            frameId = window.setTimeout(() => {
+              isTimer = false;
+              tick();
+            }, 34);
+          } else {
+            isTimer = true;
+            frameId = window.setTimeout(poll, 16);
+          }
+        };
+        gl2.flush();
+        isTimer = true;
+        frameId = window.setTimeout(poll, 16);
+      } else {
+        isTimer = false;
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    let lastDrawnX = 999;
+    let lastDrawnY = 999;
+    let lastDrawnExpr = '';
+    let lastRenderTime = 0;
+    let scrollingUntil = 0;
+
+    const handleScrollPause = () => {
+      scrollingUntil = performance.now() + 220;
+    };
+    window.addEventListener('scroll', handleScrollPause, { passive: true });
+
     const tick = () => {
+      if (disposed || document.hidden) return;
       const now = performance.now();
       const delta = Math.min((now - lastTime) / 1000, 0.05);
       const elapsedTime = (now - startTime) / 1000;
       lastTime = now;
 
+      // Keep animations smoothly synced without contending with main 3D canvas while scrolling
       ringsGroup.rotation.x += delta * 1.6;
       ringsGroup.rotation.y += delta * 2.2;
       droneGroup.position.y = Math.sin(elapsedTime * 2.4) * 0.04;
@@ -241,19 +317,55 @@ export const FloatingBot: React.FC = () => {
         droneGroup.rotation.z = THREE.MathUtils.damp(droneGroup.rotation.z, 0, 10.0, delta);
       }
 
-      renderer.render(scene, camera);
-      frameId = requestAnimationFrame(tick);
+      if (now >= scrollingUntil && now - lastRenderTime >= 38) {
+        lastRenderTime = now;
+        const rx = Math.round(eyeOffsetRef.current.x);
+        const ry = Math.round(eyeOffsetRef.current.y);
+        if (rx !== lastDrawnX || ry !== lastDrawnY || expressionRef.current !== lastDrawnExpr) {
+          lastDrawnX = rx;
+          lastDrawnY = ry;
+          lastDrawnExpr = expressionRef.current;
+          drawFace(lastDrawnExpr, rx, ry);
+        }
+        renderer.render(scene, camera);
+      }
+      scheduleNext();
     };
 
+    const handleVisibility = () => {
+      if (!document.hidden && !disposed) {
+        lastTime = performance.now();
+        if (isTimer) clearTimeout(frameId);
+        else cancelAnimationFrame(frameId);
+        tick();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
     tick();
 
     return () => {
-      cancelAnimationFrame(frameId);
+      disposed = true;
+      window.removeEventListener('scroll', handleScrollPause);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (isTimer) clearTimeout(frameId);
+      else cancelAnimationFrame(frameId);
       renderer.dispose();
       droneCore.geometry.dispose();
+      (droneCore.material as THREE.Material).dispose();
+      antennaStem.geometry.dispose();
+      (antennaStem.material as THREE.Material).dispose();
+      antennaBead.geometry.dispose();
+      (antennaBead.material as THREE.Material).dispose();
+      earL.geometry.dispose();
+      earR.geometry.dispose();
+      thrusterMat.dispose();
       eyeMesh.geometry.dispose();
+      (eyeMesh.material as THREE.Material).dispose();
       ring1.geometry.dispose();
+      ring1Mat.dispose();
       ring2.geometry.dispose();
+      ring2Mat.dispose();
       eyeTex.dispose();
       if (renderer.domElement && mount.contains(renderer.domElement)) {
         mount.removeChild(renderer.domElement);
@@ -262,6 +374,7 @@ export const FloatingBot: React.FC = () => {
   }, [drawFace]);
 
   useEffect(() => {
+    expressionRef.current = expression;
     drawFace(expression, eyeOffsetRef.current.x, eyeOffsetRef.current.y);
   }, [expression, drawFace]);
 
@@ -280,12 +393,11 @@ export const FloatingBot: React.FC = () => {
       const pupilX = Math.max(-10, Math.min(10, (dx / window.innerWidth) * 24));
       const pupilY = Math.max(-8, Math.min(8, (dy / window.innerHeight) * 20));
       eyeOffsetRef.current = { x: pupilX, y: pupilY };
-      drawFace(expression, pupilX, pupilY);
     };
 
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, [expression, drawFace]);
+  }, []);
 
   const handleBotClick = useCallback(() => {
     isSpinningRef.current = Math.PI * 2;
@@ -362,19 +474,19 @@ export const FloatingBot: React.FC = () => {
         <div ref={canvasMountRef} className="w-full h-full pointer-events-none" />
       </button>
 
-      {/* Clean, Minimal Chat Window */}
+      {/* Clean, Minimal Chat Window (Follows Light / Dark Theme) */}
       {isChatOpen && (
         <div
-          className="mt-2 w-[calc(100vw-1.5rem)] sm:w-[348px] max-h-[min(65vh,450px)] bg-[#101213]/95 border border-[#dfff00]/35 rounded-sm shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden backdrop-blur-xl select-text"
+          className="mt-2 w-[calc(100vw-1.5rem)] sm:w-[348px] max-h-[min(65vh,450px)] bg-[#F9FBE5] dark:bg-[#101213] border border-[#121414]/20 dark:border-[#dfff00]/35 rounded-sm shadow-[0_20px_50px_rgba(18,20,20,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden select-text transition-colors"
         >
           {/* Header */}
-          <div className="px-3.5 py-2.5 border-b border-white/10 bg-[#151819] flex items-center justify-between shrink-0 gap-2">
+          <div className="px-3.5 py-2.5 border-b border-[#121414]/12 dark:border-white/10 bg-[#eef1d2] dark:bg-[#151819] flex items-center justify-between shrink-0 gap-2">
             <div className="flex items-center gap-2">
-              <Bot className="w-4 h-4 text-[#dfff00]" />
-              <span className="font-technical text-[11px] font-bold text-white uppercase tracking-wider">
+              <Bot className="w-4 h-4 text-[#00A8BA] dark:text-[#dfff00]" />
+              <span className="font-technical text-[11px] font-bold text-[#121414] dark:text-white uppercase tracking-wider">
                 FIDES
               </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00A8BA] dark:bg-[#dfff00]" />
             </div>
 
             <div className="flex items-center gap-1">
@@ -382,7 +494,7 @@ export const FloatingBot: React.FC = () => {
                 type="button"
                 onClick={handleClearChat}
                 title="Clear chat"
-                className="p-1.5 text-neutral-400 hover:text-white hover:bg-white/10 rounded-xs transition-colors cursor-pointer"
+                className="p-1.5 text-[#454a4a] hover:text-[#121414] hover:bg-[#121414]/8 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 rounded-xs transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -390,7 +502,7 @@ export const FloatingBot: React.FC = () => {
                 type="button"
                 onClick={() => setIsChatOpen(false)}
                 title="Close chat"
-                className="p-1.5 text-neutral-400 hover:text-[#dfff00] hover:bg-white/10 rounded-xs transition-colors cursor-pointer"
+                className="p-1.5 text-[#454a4a] hover:text-[#00A8BA] hover:bg-[#121414]/8 dark:text-neutral-400 dark:hover:text-[#dfff00] dark:hover:bg-white/10 rounded-xs transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -412,8 +524,8 @@ export const FloatingBot: React.FC = () => {
                   <div
                     className={`max-w-[85%] px-3 py-2 rounded-xs text-xs leading-relaxed whitespace-pre-wrap break-words ${
                       isUser
-                        ? 'bg-[#dfff00] text-[#121414] font-medium'
-                        : 'bg-[#181b1c] border border-white/10 text-neutral-200'
+                        ? 'bg-[#121414] text-[#dfff00] dark:bg-[#dfff00] dark:text-[#121414] font-medium'
+                        : 'bg-white border border-[#121414]/12 text-[#1f2424] dark:bg-[#181b1c] dark:border-white/10 dark:text-neutral-200'
                     }`}
                   >
                     {msg.text}
@@ -427,7 +539,7 @@ export const FloatingBot: React.FC = () => {
                             href={action.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[10px] font-technical px-2 py-1 bg-[#141718] hover:bg-[#dfff00] border border-[#dfff00]/30 text-[#dfff00] hover:text-[#121414] rounded-xs transition-colors"
+                            className="text-[10px] font-technical px-2 py-1 bg-[#eef1d2] hover:bg-[#121414] border border-[#121414]/20 text-[#007a87] hover:text-[#dfff00] dark:bg-[#141718] dark:hover:bg-[#dfff00] dark:border-[#dfff00]/30 dark:text-[#dfff00] dark:hover:text-[#121414] rounded-xs transition-colors"
                           >
                             {action.label} ↗
                           </a>
@@ -436,7 +548,7 @@ export const FloatingBot: React.FC = () => {
                             key={`${msg.id}-act-${idx}`}
                             type="button"
                             onClick={() => handleActionClick(action)}
-                            className="text-[10px] font-technical px-2 py-1 bg-[#141718] hover:bg-[#dfff00] border border-[#dfff00]/30 text-[#dfff00] hover:text-[#121414] rounded-xs transition-colors cursor-pointer"
+                            className="text-[10px] font-technical px-2 py-1 bg-[#eef1d2] hover:bg-[#121414] border border-[#121414]/20 text-[#007a87] hover:text-[#dfff00] dark:bg-[#141718] dark:hover:bg-[#dfff00] dark:border-[#dfff00]/30 dark:text-[#dfff00] dark:hover:text-[#121414] rounded-xs transition-colors cursor-pointer"
                           >
                             {action.label}
                           </button>
@@ -457,7 +569,7 @@ export const FloatingBot: React.FC = () => {
                   key={prompt}
                   type="button"
                   onClick={() => sendMessage(prompt)}
-                  className="text-[10px] font-technical px-2 py-1 bg-[#181b1c] hover:bg-[#222628] border border-white/10 hover:border-[#dfff00]/50 text-neutral-300 hover:text-[#dfff00] rounded-xs transition-colors cursor-pointer"
+                  className="text-[10px] font-technical px-2 py-1 bg-white hover:bg-[#eef1d2] border border-[#121414]/15 hover:border-[#00A8BA] text-[#2F3535] hover:text-[#007a87] dark:bg-[#181b1c] dark:hover:bg-[#222628] dark:border-white/10 dark:hover:border-[#dfff00]/50 dark:text-neutral-300 dark:hover:text-[#dfff00] rounded-xs transition-colors cursor-pointer"
                 >
                   {prompt}
                 </button>
@@ -471,7 +583,7 @@ export const FloatingBot: React.FC = () => {
               e.preventDefault();
               sendMessage();
             }}
-            className="p-2.5 border-t border-white/10 bg-[#141718] flex items-center gap-2 shrink-0"
+            className="p-2.5 border-t border-[#121414]/12 dark:border-white/10 bg-[#eef1d2] dark:bg-[#141718] flex items-center gap-2 shrink-0"
           >
             <input
               ref={inputRef}
@@ -479,13 +591,13 @@ export const FloatingBot: React.FC = () => {
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Ask Fides..."
-              className="flex-1 bg-[#1b1e20] border border-white/15 focus:border-[#dfff00]/60 rounded-xs px-3 py-1.5 text-xs text-white placeholder:text-neutral-500 focus:outline-none"
+              className="flex-1 bg-white dark:bg-[#1b1e20] border border-[#121414]/20 dark:border-white/15 focus:border-[#00A8BA] dark:focus:border-[#dfff00]/60 rounded-xs px-3 py-1.5 text-xs text-[#121414] dark:text-white placeholder:text-[#666b6b] dark:placeholder:text-neutral-500 focus:outline-none"
             />
             <button
               type="submit"
               disabled={!inputText.trim()}
               aria-label="Send message"
-              className="p-2 bg-[#dfff00] text-[#121414] hover:bg-[#ccee00] disabled:opacity-40 disabled:pointer-events-none rounded-xs transition-colors cursor-pointer shrink-0"
+              className="p-2 bg-[#dfff00] text-[#121414] border border-[#121414]/25 dark:border-transparent hover:bg-[#ccee00] disabled:opacity-40 disabled:pointer-events-none rounded-xs transition-colors cursor-pointer shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
             </button>

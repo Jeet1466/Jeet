@@ -84,11 +84,11 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer ref={footerRef} className="bg-[#0d0f0f] border-t border-white/10 relative z-10 pt-16 pb-12 overflow-hidden">
+    <footer ref={footerRef} className="bg-[#F4F5DF] dark:bg-[#0d0f0f] border-t border-[#C5C9AC] dark:border-white/10 relative z-10 pt-16 pb-12 overflow-hidden transition-colors duration-200">
       {/* Scroll-driven top border trace */}
       <div
         ref={topLineRef}
-        className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#dfff00] via-[#00f0ff] to-[#dfff00] origin-left z-20 will-change-transform"
+        className="absolute top-0 left-0 right-0 h-[3px] dark:h-[2px] bg-gradient-to-r from-[#dfff00] via-[#00b8c9] dark:via-[#00f0ff] to-[#dfff00] origin-left z-20 will-change-transform"
         style={{ transform: 'scaleX(0.1)' }}
       />
 
@@ -96,35 +96,35 @@ export const Footer: React.FC = () => {
       <MatrixBackground glowOpacity="subtle" />
 
       <div ref={contentRef} className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-16 relative z-10 transform-gpu will-change-transform">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 border-b border-white/10 pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 border-b border-[#C5C9AC] dark:border-white/10 pb-12">
           {/* Brand Info */}
           <div ref={brandRef} className="md:col-span-2 will-change-transform">
-            <div className="font-display text-[26px] text-[#dfff00] tracking-tighter uppercase font-bold mb-4">
-              Jeet Patel <span className="text-white/40 text-[16px] font-technical tracking-normal lowercase">// jeetpatel</span>
+            <div className="font-display text-[26px] text-[#121414] dark:text-[#dfff00] tracking-tighter uppercase font-bold mb-4">
+              Jeet Patel <span className="text-[#4A5252] dark:text-white/40 text-[16px] font-technical tracking-normal lowercase">// jeetpatel</span>
             </div>
-            <p className="text-[14px] text-[#c6c9ab] max-w-md mb-6 leading-relaxed">
+            <p className="text-[14px] text-[#4A5252] dark:text-[#c6c9ab] max-w-md mb-6 leading-relaxed">
               Portfolio of Jeet Patel (Jeet / jeetpatel) — building high-performance interfaces and architecting scalable Full-Stack, AI/ML, and Cybersecurity systems.
             </p>
           </div>
 
           {/* Directory Links */}
           <div ref={dirRef} className="will-change-transform">
-            <h4 className="font-technical text-[12px] text-white uppercase tracking-widest mb-6 font-bold">
+            <h4 className="font-technical text-[12px] text-[#121414] dark:text-white uppercase tracking-widest mb-6 font-bold">
               Directory
             </h4>
-            <ul className="font-technical text-[12px] text-[#c6c9ab] space-y-3 uppercase tracking-widest">
+            <ul className="font-technical text-[12px] text-[#4A5252] dark:text-[#c6c9ab] space-y-3 uppercase tracking-widest">
               <li>
-                <button onClick={() => scrollTo('section-domains')} className="hover:text-[#dfff00] transition-colors cursor-pointer">
+                <button onClick={() => scrollTo('section-domains')} className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors cursor-pointer">
                   What I Do
                 </button>
               </li>
               <li>
-                <button onClick={() => scrollTo('section-work')} className="hover:text-[#dfff00] transition-colors cursor-pointer">
+                <button onClick={() => scrollTo('section-work')} className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors cursor-pointer">
                   Featured Projects
                 </button>
               </li>
               <li>
-                <button onClick={() => scrollTo('section-newsletter')} className="hover:text-[#dfff00] transition-colors cursor-pointer">
+                <button onClick={() => scrollTo('section-newsletter')} className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors cursor-pointer">
                   NewsLetter
                 </button>
               </li>
@@ -133,16 +133,16 @@ export const Footer: React.FC = () => {
 
           {/* Network Links */}
           <div ref={netRef} className="will-change-transform">
-            <h4 className="font-technical text-[12px] text-white uppercase tracking-widest mb-6 font-bold">
+            <h4 className="font-technical text-[12px] text-[#121414] dark:text-white uppercase tracking-widest mb-6 font-bold">
               Network
             </h4>
-            <ul className="font-technical text-[12px] text-[#c6c9ab] space-y-3 uppercase tracking-widest">
+            <ul className="font-technical text-[12px] text-[#4A5252] dark:text-[#c6c9ab] space-y-3 uppercase tracking-widest">
               <li>
                 <a
                   href={config.githubUrl && config.githubUrl !== 'https://github.com' ? config.githubUrl : 'https://github.com/Jeet1466'}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
+                  className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors flex items-center gap-2"
                 >
                   <Github className="w-3.5 h-3.5" /> GitHub
                 </a>
@@ -152,7 +152,7 @@ export const Footer: React.FC = () => {
                   href={config.linkedinUrl && config.linkedinUrl !== 'https://linkedin.com' ? config.linkedinUrl : 'https://linkedin.com/in/jeet1466'}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
+                  className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors flex items-center gap-2"
                 >
                   <Linkedin className="w-3.5 h-3.5" /> LinkedIn
                 </a>
@@ -162,7 +162,7 @@ export const Footer: React.FC = () => {
                   href={config.instagramUrl || 'https://instagram.com/jeet__1466'}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
+                  className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors flex items-center gap-2"
                 >
                   <Instagram className="w-3.5 h-3.5" /> Instagram
                 </a>
@@ -171,7 +171,7 @@ export const Footer: React.FC = () => {
                 <a
                   href={`mailto:${config.email || 'pateljeet1466@gmail.com'}`}
                   aria-label="Send email to Jeet Patel"
-                  className="hover:text-[#dfff00] transition-colors flex items-center gap-2"
+                  className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors flex items-center gap-2"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0" /> Mail
                 </a>
@@ -181,7 +181,7 @@ export const Footer: React.FC = () => {
         </div>
 
         {/* Bottom Ticker & Legal Bar */}
-        <div ref={legalRef} className="flex flex-col md:flex-row justify-between items-center gap-4 font-technical text-[10px] uppercase text-[#c6c9ab]/60 tracking-widest will-change-transform">
+        <div ref={legalRef} className="flex flex-col md:flex-row justify-between items-center gap-4 font-technical text-[10px] uppercase text-[#4A5252] dark:text-[#c6c9ab]/60 tracking-widest will-change-transform">
           <div>
             © 2026 ALL_RIGHTS_RESERVED.
           </div>
@@ -198,7 +198,7 @@ export const Footer: React.FC = () => {
             • Tracking & Cookies: We minimize tracking to essential operational cookies—no aggressive cross-site user profiling.
             
             • Data Control: You retain full ownership of your data. You can request deletion or unsubscribe instantly at any time via the link in every dispatch.`)}
-              className="hover:text-[#dfff00] transition-colors"
+              className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors cursor-pointer"
             >
               Privacy_Protocol
             </button>
@@ -210,7 +210,7 @@ export const Footer: React.FC = () => {
                 "03. NO WARRANTY → Systems and scripts are dispatched as-is with no guarantee of uptime or specific runtime behavior.\n\n" +
                 "04. SYSTEM INTEGRITY → Automated payload injection, unauthorized endpoint scraping, or abuse is forbidden."
               )}
-              className="hover:text-[#dfff00] transition-colors"
+              className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors cursor-pointer"
             >
               Terms_of_Service
             </button>
@@ -224,7 +224,7 @@ export const Footer: React.FC = () => {
               03. NO COMMERCIAL RESALE → Packaging, bundling, or redistributing these source assets directly for commercial sale is strictly prohibited.
 
               04. AS-IS EXECUTION → Systems are provided without warranty. Execution, deployment, and security auditing remain the sole responsibility of the user.`)}
-                className="hover:text-[#dfff00] transition-colors"
+                className="hover:text-[#006B75] dark:hover:text-[#dfff00] transition-colors cursor-pointer"
               >
                 Source_Code_Policy
               </button>
@@ -234,7 +234,7 @@ export const Footer: React.FC = () => {
 
       {/* Quick Protocol Dialog */}
       {docModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
           <div className="glass-panel p-6 max-w-md w-full rounded-md border border-[#dfff00]/40 bg-[#121414]">
             <h5 className="font-technical text-[12px] text-[#dfff00] font-bold mb-3 uppercase">
               [ PROTOCOL_SPECIFICATION ]

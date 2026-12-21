@@ -7,7 +7,6 @@ import React, { useEffect } from 'react';
 import { AppProvider, useApp } from './data/store';
 import { Navbar } from './components/Navbar';
 import { KineticScrollHero } from './components/KineticScrollHero';
-import { TickerBar } from './components/TickerBar';
 import { ProjectsSection } from './components/ProjectsSection';
 import { ExpertiseFieldsSection } from './components/ExpertiseFieldsSection';
 import { NewsletterSection } from './components/NewsletterSection';
@@ -193,7 +192,7 @@ const MainContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#121414] text-[#e2e2e2] flex flex-col relative selection:bg-[#dfff00] selection:text-[#121414]">
+    <div className="min-h-screen bg-[#F9FBE5] dark:bg-[#121414] text-[#121414] dark:text-[#e2e2e2] transition-colors duration-700 ease-in-out flex flex-col relative selection:bg-[#dfff00] selection:text-[#121414]">
       {/* Interactive Global Floating Bot Companion */}
       <FloatingBot />
 
@@ -202,11 +201,8 @@ const MainContent: React.FC = () => {
 
       {/* Main Portfolio Stream */}
       <main className="flex-1">
-        {/* Fullscreen 3D Kinetic Desktop Initial Landing with smooth zoom into screen */}
+        {/* Fullscreen 3D Kinetic Desktop Initial Landing with smooth zoom into Hero + integrated TickerBar */}
         <KineticScrollHero />
-
-        {/* Real-time Telemetric Marquee */}
-        <TickerBar />
 
         {/* Section 01: What I Engineer & Deploy (Fields) */}
         <ExpertiseFieldsSection />
@@ -228,7 +224,7 @@ const MainContent: React.FC = () => {
       {is3DFullscreen && (
         <div className="fixed inset-0 z-50 bg-[#0a0c0c] flex flex-col">
           {/* Top Bar for Fullscreen 3D */}
-          <div className="flex justify-between items-center px-6 py-3 border-b border-white/10 bg-[#121414]/90 backdrop-blur-md z-30">
+          <div className="flex justify-between items-center px-6 py-3 border-b border-white/10 bg-[#121414]/96 z-30">
             <div className="flex items-center gap-3">
               <span className="w-2.5 h-2.5 rounded-full bg-[#dfff00]"></span>
               <span className="font-technical text-[12px] text-[#dfff00] font-bold uppercase tracking-widest">

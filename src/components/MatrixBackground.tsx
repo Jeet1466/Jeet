@@ -68,8 +68,14 @@ export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
     };
   }, []);
 
-  const orbAlphaA = glowOpacity === 'low' ? 'bg-[#dfff00]/[0.03]' : 'bg-[#dfff00]/[0.055]';
-  const orbAlphaB = glowOpacity === 'low' ? 'bg-[#00f0ff]/[0.025]' : 'bg-[#00f0ff]/[0.045]';
+  const orbStyleA =
+    glowOpacity === 'low'
+      ? 'bg-[radial-gradient(circle,rgba(223,255,0,0.12)_0%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(223,255,0,0.04)_0%,transparent_70%)]'
+      : 'bg-[radial-gradient(circle,rgba(223,255,0,0.18)_0%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(223,255,0,0.065)_0%,transparent_70%)]';
+  const orbStyleB =
+    glowOpacity === 'low'
+      ? 'bg-[radial-gradient(circle,rgba(0,212,230,0.07)_0%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(0,240,255,0.035)_0%,transparent_70%)]'
+      : 'bg-[radial-gradient(circle,rgba(0,212,230,0.12)_0%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(0,240,255,0.06)_0%,transparent_70%)]';
 
   return (
     <div
@@ -79,19 +85,19 @@ export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
       {/* Parallax Cyberpunk Matrix Grid */}
       <div
         ref={gridRef}
-        className="absolute -inset-20 bg-grid opacity-25 will-change-transform"
+        className="absolute -inset-20 bg-grid opacity-45 dark:opacity-25 will-change-transform"
       />
 
-      {/* Counter-drifting Ambient Glow Nebulae */}
+      {/* Counter-drifting Ambient Glow Nebulae (zero-blur radial gradients for silky scrolling) */}
       {glowOpacity !== 'none' && (
         <>
           <div
             ref={orbARef}
-            className={`absolute top-1/4 right-1/5 w-[460px] h-[460px] ${orbAlphaA} blur-[125px] rounded-full will-change-transform`}
+            className={`absolute top-1/6 right-[10%] w-[680px] h-[680px] ${orbStyleA} rounded-full will-change-transform`}
           />
           <div
             ref={orbBRef}
-            className={`absolute bottom-1/5 left-1/5 w-[520px] h-[520px] ${orbAlphaB} blur-[145px] rounded-full will-change-transform`}
+            className={`absolute bottom-[10%] left-[8%] w-[760px] h-[760px] ${orbStyleB} rounded-full will-change-transform`}
           />
         </>
       )}

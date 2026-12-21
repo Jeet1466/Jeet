@@ -19,6 +19,7 @@ export const TickerBar: React.FC = () => {
     let smoothedVel = 0;
     let phaseShift = 0;
     let rafId = 0;
+    let isRunning = false;
     let active = true;
 
     const tick = (now: number) => {
@@ -33,7 +34,7 @@ export const TickerBar: React.FC = () => {
       const instVel = dt > 0 ? dy / dt : 0;
       smoothedVel += (instVel - smoothedVel) * (1 - Math.exp(-10 * dt));
 
-      // Accumulate subtle scroll-driven counter shift in [-600, 600] wrapping cleanly
+      // Accumulate subtle scroll-driven counter shift wrapping cleanly
       phaseShift = (phaseShift - dy * 0.22) % 480;
 
       if (scrollWrapRef.current) {
@@ -48,13 +49,30 @@ export const TickerBar: React.FC = () => {
         sheenRef.current.style.transform = `translate3d(${sheenX.toFixed(1)}%, 0, 0)`;
       }
 
-      rafId = requestAnimationFrame(tick);
+      if (Math.abs(dy) > 0.1 || Math.abs(smoothedVel) > 2) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        smoothedVel = 0;
+        if (scrollWrapRef.current) {
+          scrollWrapRef.current.style.transform = `translate3d(${phaseShift.toFixed(2)}px, 0, 0) skewX(0deg)`;
+        }
+        isRunning = false;
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
+    const wake = () => {
+      if (!isRunning && active) {
+        isRunning = true;
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    window.addEventListener('scroll', wake, { passive: true });
     return () => {
       active = false;
       cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', wake);
     };
   }, []);
 
@@ -71,12 +89,12 @@ export const TickerBar: React.FC = () => {
   const fullSequence = [...items, ...items, ...items, ...items];
 
   return (
-    <div className="relative w-full bg-[#dfff00] text-[#121414] py-1.5 overflow-hidden border-t border-b border-[#121414]/20 z-20 select-none">
+    <div className="relative w-full bg-[#dfff00] text-[#121414] py-2 dark:py-1.5 overflow-hidden border-t border-b border-[#121414] dark:border-[#121414]/20 z-20 select-none">
       {/* Dynamic scroll-energy light sheen */}
       <div
         ref={sheenRef}
-        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none will-change-transform"
-        style={{ opacity: 0.15 }}
+        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 dark:via-white/45 to-transparent pointer-events-none will-change-transform"
+        style={{ opacity: 0.12 }}
       />
       <div ref={scrollWrapRef} className="will-change-transform">
         <div className="animate-marquee flex items-center gap-8 font-technical text-[11px] font-extrabold tracking-widest uppercase">

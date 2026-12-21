@@ -33,7 +33,7 @@ export const ContactModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-150">
       <div className="p-6 sm:p-8 max-w-lg w-full rounded-md border border-[#dfff00]/40 bg-[#121414] shadow-2xl relative">
         {/* Simple Header */}
         <div className="flex justify-between items-center border-b border-white/10 pb-4 mb-6">

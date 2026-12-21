@@ -216,6 +216,7 @@ export const ProjectsSection: React.FC = () => {
     handleScroll();
 
     let animId = 0;
+    let isLoopActive = false;
     let lastTime = performance.now();
 
     const loop = (now: number) => {
@@ -230,31 +231,57 @@ export const ProjectsSection: React.FC = () => {
       if (prefersReducedMotion) {
         next = target;
         velocityRef.current = 0;
-      } else if (Math.abs(diff) > 0.0003) {
-        next = current + diff * (1 - Math.exp(-15 * dt));
+      } else if (Math.abs(diff) > 0.00018) {
+        next = current + diff * (1 - Math.exp(-8.8 * dt));
         const instVel = (next - current) / Math.max(dt, 0.008);
-        velocityRef.current = velocityRef.current + (instVel - velocityRef.current) * (1 - Math.exp(-11 * dt));
+        velocityRef.current = velocityRef.current + (instVel - velocityRef.current) * (1 - Math.exp(-7.6 * dt));
       } else {
         next = target;
-        velocityRef.current *= Math.exp(-13 * dt);
-        if (Math.abs(velocityRef.current) < 0.001) velocityRef.current = 0;
+        velocityRef.current *= Math.exp(-12 * dt);
+        if (Math.abs(velocityRef.current) < 0.0008) velocityRef.current = 0;
       }
 
-      if (next !== current || Math.abs(velocityRef.current) > 0.001) {
+      const moving = next !== current || Math.abs(velocityRef.current) > 0.001;
+      if (moving) {
         visualProgressRef.current = next;
         applyDesktopVisuals(next, velocityRef.current, prefersReducedMotion);
+        animId = requestAnimationFrame(loop);
+      } else {
+        visualProgressRef.current = target;
+        velocityRef.current = 0;
+        isLoopActive = false;
       }
-
-      animId = requestAnimationFrame(loop);
     };
 
+    const wakeLoop = () => {
+      if (!isLoopActive) {
+        isLoopActive = true;
+        lastTime = performance.now();
+        animId = requestAnimationFrame(loop);
+      }
+    };
+
+    const onScrollWake = () => {
+      handleScroll();
+      wakeLoop();
+    };
+
+    const onResizeWake = () => {
+      handleResize();
+      wakeLoop();
+    };
+
+    window.removeEventListener('scroll', handleScroll);
+    window.removeEventListener('resize', handleResize);
+    window.addEventListener('scroll', onScrollWake, { passive: true });
+    window.addEventListener('resize', onResizeWake, { passive: true });
+
     applyDesktopVisuals(visualProgressRef.current, 0, prefersReducedMotion);
-    animId = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', onScrollWake);
+      window.removeEventListener('resize', onResizeWake);
     };
   }, [isDesktop, filteredProjects, totalCards, applyDesktopVisuals]);
 
@@ -420,15 +447,15 @@ export const ProjectsSection: React.FC = () => {
   ) => (
     <>
       {/* --- CARD HEADER --- */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-white/10">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#C5C9AC] dark:border-white/10">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 border border-[#dfff00]/40 rounded-sm font-technical text-[10px] text-[#dfff00] bg-[#1a1c1c] uppercase tracking-wider font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00]"></span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 border border-[#121414]/40 dark:border-[#dfff00]/40 rounded-sm font-technical text-[10px] text-[#121414] dark:text-[#dfff00] bg-[#dfff00]/45 dark:bg-[#1a1c1c] uppercase tracking-wider font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#121414] dark:bg-[#dfff00]"></span>
             {project.subtitle || project.category}
           </div>
 
           {project.language && (
-            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-white/10 rounded-sm font-technical text-[10px] text-gray-300 bg-[#161818]">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-[#C5C9AC] dark:border-white/10 rounded-sm font-technical text-[10px] text-[#121414] dark:text-gray-300 bg-[#F4F5DF] dark:bg-[#161818]">
               <span
                 className="w-2 h-2 rounded-full inline-block"
                 style={{
@@ -441,7 +468,7 @@ export const ProjectsSection: React.FC = () => {
           )}
 
           {isCentered && (
-            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-[#dfff00]/60 bg-[#dfff00]/10 text-[#dfff00] font-technical text-[9px] uppercase tracking-widest rounded-xs font-bold">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-[#121414] dark:border-[#dfff00]/60 bg-[#dfff00] dark:bg-[#dfff00]/10 text-[#121414] dark:text-[#dfff00] font-technical text-[9px] uppercase tracking-widest rounded-xs font-bold">
               <span>● FOCUS</span>
             </div>
           )}
@@ -449,15 +476,15 @@ export const ProjectsSection: React.FC = () => {
 
         <div className="flex items-center gap-3">
           {typeof project.stars === 'number' && (
-            <span className="flex items-center gap-1 font-technical text-[11px] text-amber-300">
-              <Star className="w-3.5 h-3.5 fill-amber-400/40 text-amber-400" />
+            <span className="flex items-center gap-1 font-technical text-[11px] text-amber-700 dark:text-amber-300">
+              <Star className="w-3.5 h-3.5 fill-amber-500/40 text-amber-600 dark:fill-amber-400/40 dark:text-amber-400" />
               <span>{project.stars}</span>
             </span>
           )}
-          <span className="font-technical text-[10px] text-white/50 font-mono hidden sm:inline-block">
+          <span className="font-technical text-[10px] text-[#4A5252] dark:text-white/50 font-mono hidden sm:inline-block">
             REVISION: {project.updatedAt}
           </span>
-          <span className="font-technical text-[11px] text-[#dfff00] font-mono font-bold tabular-nums">
+          <span className="font-technical text-[11px] text-[#121414] dark:text-[#dfff00] font-mono font-bold tabular-nums">
             #{String(index + 1).padStart(2, '0')} / {String(totalCards).padStart(2, '0')}
           </span>
         </div>
@@ -468,17 +495,17 @@ export const ProjectsSection: React.FC = () => {
         {/* Left Column */}
         <div className="lg:col-span-7 space-y-2.5">
           <div>
-            <h3 className="font-display text-[20px] sm:text-[26px] md:text-[30px] font-black text-white uppercase tracking-tight leading-tight mb-2.5">
+            <h3 className="font-display text-[20px] sm:text-[26px] md:text-[30px] font-black text-[#121414] dark:text-white uppercase tracking-tight leading-tight mb-2.5">
               {project.title}
             </h3>
 
             {(project.detailedOverview || project.description) && (
-              <div className="p-2.5 sm:p-3 rounded-sm bg-[#0e1010] border border-white/10 mb-2.5">
-                <h4 className="font-technical text-[10px] text-[#dfff00] uppercase tracking-widest mb-1 flex items-center gap-1.5 font-bold">
+              <div className="p-2.5 sm:p-3 rounded-sm bg-[#F4F5DF] dark:bg-[#0e1010] border border-[#C5C9AC] dark:border-white/10 mb-2.5">
+                <h4 className="font-technical text-[10px] text-[#121414] dark:text-[#dfff00] uppercase tracking-widest mb-1 flex items-center gap-1.5 font-bold">
                   <Layers className="w-3 h-3" />
                   <span>Architectural Specifications</span>
                 </h4>
-                <p className="text-[11.5px] sm:text-[12px] text-[#c6c9ab] leading-relaxed">
+                <p className="text-[11.5px] sm:text-[12px] text-[#4A5252] dark:text-[#c6c9ab] leading-relaxed">
                   {project.detailedOverview || project.description}
                 </p>
               </div>
@@ -486,14 +513,14 @@ export const ProjectsSection: React.FC = () => {
           </div>
 
           <div>
-            <span className="font-technical text-[9px] text-white/50 uppercase tracking-widest block mb-1.5 font-semibold">
+            <span className="font-technical text-[9px] text-[#4A5252] dark:text-white/50 uppercase tracking-widest block mb-1.5 font-semibold">
               TECHNICAL_PRIMITIVES:
             </span>
             <div className="flex flex-wrap gap-1.5">
               {project.tags.map((tag, tIdx) => (
                 <span
                   key={tIdx}
-                  className="text-[9.5px] font-technical border border-white/15 bg-[#161818] px-2 py-0.5 text-[#c6c9ab] uppercase tracking-wider rounded-xs font-medium"
+                  className="text-[9.5px] font-technical border border-[#C5C9AC] dark:border-white/15 bg-[#F4F5DF] dark:bg-[#161818] px-2 py-0.5 text-[#121414] dark:text-[#c6c9ab] uppercase tracking-wider rounded-xs font-medium"
                 >
                   {tag}
                 </span>
@@ -505,14 +532,14 @@ export const ProjectsSection: React.FC = () => {
         {/* Right Column */}
         <div className="lg:col-span-5 space-y-3">
           {project.imageUrl && (
-            <div className="relative h-40 sm:h-44 lg:h-40 rounded-sm overflow-hidden border border-white/10 bg-[#0e1010]">
+            <div className="relative h-40 sm:h-44 lg:h-40 rounded-sm overflow-hidden border border-[#C5C9AC] dark:border-white/10 bg-[#121414] dark:bg-[#0e1010]">
               <img
                 ref={imgRefCallback}
                 src={project.imageUrl}
                 alt={project.imageAlt || project.title}
-                className="w-full h-full object-cover opacity-90 hover:opacity-100 transition-opacity duration-300 will-change-transform"
+                className="w-full h-full object-cover opacity-95 dark:opacity-90 hover:opacity-100 transition-opacity duration-300 will-change-transform"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#121414] via-transparent to-transparent pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#121414]/80 dark:from-[#121414] via-transparent to-transparent pointer-events-none" />
               <div className="absolute bottom-1.5 left-1.5 font-technical text-[9px] text-[#dfff00] bg-[#121414]/90 px-2 py-0.5 rounded-xs border border-[#dfff00]/40">
                 TELEMETRY VERIFIED
               </div>
@@ -524,27 +551,27 @@ export const ProjectsSection: React.FC = () => {
               ref={metricsRefCallback}
               className="grid grid-cols-2 gap-2 will-change-transform"
             >
-              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
-                <span className="font-technical text-[8px] text-white/50 block uppercase">THROUGHPUT</span>
-                <span className="font-technical text-[11px] sm:text-[12px] text-[#dfff00] font-bold tabular-nums">
+              <div className="p-2.5 bg-[#F4F5DF] dark:bg-[#0e1010] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-[#4A5252] dark:text-white/50 block uppercase">THROUGHPUT</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#121414] dark:text-[#dfff00] font-bold tabular-nums">
                   {project.metrics.throughput || '120k req/s'}
                 </span>
               </div>
-              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
-                <span className="font-technical text-[8px] text-white/50 block uppercase">LATENCY</span>
-                <span className="font-technical text-[11px] sm:text-[12px] text-[#00f0ff] font-bold tabular-nums">
+              <div className="p-2.5 bg-[#F4F5DF] dark:bg-[#0e1010] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-[#4A5252] dark:text-white/50 block uppercase">LATENCY</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#006B75] dark:text-[#00f0ff] font-bold tabular-nums">
                   {project.metrics.latency || '3.2ms p99'}
                 </span>
               </div>
-              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
-                <span className="font-technical text-[8px] text-white/50 block uppercase">UPTIME</span>
-                <span className="font-technical text-[11px] sm:text-[12px] text-[#a0ffa0] font-bold tabular-nums">
+              <div className="p-2.5 bg-[#F4F5DF] dark:bg-[#0e1010] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-[#4A5252] dark:text-white/50 block uppercase">UPTIME</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#116A32] dark:text-[#a0ffa0] font-bold tabular-nums">
                   {project.metrics.uptime || '99.99%'}
                 </span>
               </div>
-              <div className="p-2.5 bg-[#0e1010] border border-white/10 rounded-sm">
-                <span className="font-technical text-[8px] text-white/50 block uppercase">NODES</span>
-                <span className="font-technical text-[11px] sm:text-[12px] text-[#c6c9ab] font-bold">
+              <div className="p-2.5 bg-[#F4F5DF] dark:bg-[#0e1010] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
+                <span className="font-technical text-[8px] text-[#4A5252] dark:text-white/50 block uppercase">NODES</span>
+                <span className="font-technical text-[11px] sm:text-[12px] text-[#121414] dark:text-[#c6c9ab] font-bold">
                   {project.metrics.nodes || 'Cluster-01'}
                 </span>
               </div>
@@ -554,10 +581,10 @@ export const ProjectsSection: React.FC = () => {
       </div>
 
       {/* --- CARD FOOTER --- */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-3 mt-4 border-t border-white/10">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-3 mt-4 border-t border-[#C5C9AC] dark:border-white/10">
         <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#dfff00] animate-pulse"></span>
-          <span className="font-technical text-[9px] text-white/60 uppercase">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#116A32] dark:bg-[#dfff00] animate-pulse"></span>
+          <span className="font-technical text-[9px] text-[#4A5252] dark:text-white/60 uppercase">
             COMPLETE PROJECT SPECIFICATION
           </span>
         </div>
@@ -569,7 +596,7 @@ export const ProjectsSection: React.FC = () => {
               target="_blank"
               rel="noreferrer"
               onClick={e => e.stopPropagation()}
-              className="flex-1 sm:flex-initial justify-center px-3.5 py-2 sm:py-1.5 border border-white/20 hover:border-[#dfff00] text-white hover:text-[#dfff00] rounded-sm font-technical text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 sm:flex-initial justify-center px-3.5 py-2 sm:py-1.5 border border-[#121414]/40 dark:border-white/20 hover:border-[#121414] hover:bg-[#121414] hover:text-[#dfff00] dark:hover:bg-transparent dark:hover:border-[#dfff00] text-[#121414] dark:text-white dark:hover:text-[#dfff00] rounded-sm font-technical text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Github className="w-3.5 h-3.5" />
               <span>Source Code</span>
@@ -581,7 +608,7 @@ export const ProjectsSection: React.FC = () => {
               target="_blank"
               rel="noreferrer"
               onClick={e => e.stopPropagation()}
-              className="flex-1 sm:flex-initial justify-center px-4 py-2 sm:py-1.5 bg-[#dfff00] text-[#121414] hover:bg-[#dfff00]/90 rounded-sm font-technical text-[10px] uppercase tracking-widest font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 sm:flex-initial justify-center px-4 py-2 sm:py-1.5 bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent hover:brightness-95 dark:hover:bg-[#dfff00]/90 rounded-sm font-technical text-[10px] uppercase tracking-widest font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <span>Live Deployment</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -600,7 +627,7 @@ export const ProjectsSection: React.FC = () => {
       <section
         id="section-work"
         ref={containerRef}
-        className="relative bg-[#121414] py-12 sm:py-16 px-4 sm:px-8 overflow-x-clip"
+        className="relative bg-[#F4F5DF] dark:bg-[#121414] py-12 sm:py-16 px-4 sm:px-8 overflow-x-clip transition-colors duration-200"
       >
         <MatrixBackground glowOpacity="subtle" />
 
@@ -608,23 +635,23 @@ export const ProjectsSection: React.FC = () => {
           {/* Header & Filter Bar */}
           <div
             ref={headerRef}
-            className="flex flex-col gap-3.5 pb-4 mb-5 border-b border-white/10 will-change-transform"
+            className="flex flex-col gap-3.5 pb-4 mb-5 border-b border-[#C5C9AC] dark:border-white/10 will-change-transform"
           >
             <div>
-              <div className="flex items-center gap-2 font-technical text-[11px] text-[#dfff00] tracking-widest uppercase mb-1.5">
-                <span className="w-2.5 h-2.5 bg-[#dfff00] inline-block"></span>
+              <div className="flex items-center gap-2 font-technical text-[11px] text-[#121414] dark:text-[#dfff00] tracking-widest uppercase mb-1.5 font-bold">
+                <span className="w-2.5 h-2.5 bg-[#dfff00] border border-[#121414] dark:border-transparent inline-block"></span>
                 <span>[ SELECTED_ARCHITECTURE // SHOWCASE ]</span>
               </div>
-              <h2 className="font-display text-[30px] sm:text-[38px] text-white uppercase font-black tracking-tight leading-none">
+              <h2 className="font-display text-[30px] sm:text-[38px] text-[#121414] dark:text-white uppercase font-black tracking-tight leading-none">
                 Featured Projects
               </h2>
-              <p className="text-[#a0a5a5] text-xs sm:text-sm mt-1.5 font-mono">
+              <p className="text-[#4A5252] dark:text-[#a0a5a5] text-xs sm:text-sm mt-1.5 font-mono">
                 Live GitHub repository architecture cards. Scroll down to inspect each build.
               </p>
             </div>
 
             {/* Responsive Wrapping Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#161818] border border-white/10 rounded-sm">
+            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white/80 dark:bg-[#161818] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
               {(['ALL', 'Fullstack', 'AI / ML', 'Cybersecurity', 'Systems', 'Infrastructure'] as const).map(cat => (
                 <button
                   key={cat}
@@ -635,8 +662,8 @@ export const ProjectsSection: React.FC = () => {
                   }}
                   className={`font-technical text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     filter === cat
-                      ? 'bg-[#dfff00] text-[#121414] font-bold'
-                      : 'text-[#c6c9ab] hover:text-white hover:bg-[#202222]'
+                      ? 'bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-bold'
+                      : 'text-[#4A5252] hover:text-[#121414] hover:bg-[#F4F5DF] dark:text-[#c6c9ab] dark:hover:text-white dark:hover:bg-[#202222]'
                   }`}
                 >
                   {cat}
@@ -647,14 +674,14 @@ export const ProjectsSection: React.FC = () => {
 
           {/* Full-Height Vertical Cards Stack (tight gap, 100% of every card visible) */}
           {filteredProjects.length === 0 ? (
-            <div className="rounded-md border border-white/10 bg-[#151818]/90 p-8 text-center">
-              <p className="font-technical text-xs text-neutral-400 uppercase tracking-wider">
+            <div className="rounded-md border border-[#C5C9AC] dark:border-white/10 bg-white/90 dark:bg-[#151818]/90 p-8 text-center">
+              <p className="font-technical text-xs text-[#4A5252] dark:text-neutral-400 uppercase tracking-wider">
                 No active projects available in {filter === 'ALL' ? 'the showcase' : `${filter}`}.
               </p>
               {filter !== 'ALL' && (
                 <button
                   onClick={() => setFilter('ALL')}
-                  className="mt-3 px-4 py-1.5 bg-[#dfff00] text-[#121414] font-technical text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer"
+                  className="mt-3 px-4 py-1.5 bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-technical text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer"
                 >
                   Show All Projects
                 </button>
@@ -672,8 +699,8 @@ export const ProjectsSection: React.FC = () => {
                   }}
                   className={`w-full rounded-md border p-4 sm:p-6 flex flex-col justify-between glass-panel relative overflow-x-clip transform-gpu will-change-transform transition-colors duration-300 ${
                     isCentered
-                      ? 'border-[#dfff00] bg-[#151818]/95 ring-1 ring-[#dfff00]/40 shadow-xl'
-                      : 'border-white/10 bg-[#121414]/90'
+                      ? 'border-[#121414] bg-white/95 ring-2 ring-[#dfff00]/80 shadow-lg dark:border-[#dfff00] dark:bg-[#151818]/95 dark:ring-1 dark:ring-[#dfff00]/40 dark:shadow-xl'
+                      : 'border-[#C5C9AC] bg-white/85 dark:border-white/10 dark:bg-[#121414]/90'
                   }`}
                 >
                   {/* Dynamic Mobile Scroll Spotlight */}
@@ -681,7 +708,7 @@ export const ProjectsSection: React.FC = () => {
                     ref={el => {
                       mobileSpotRefs.current[index] = el;
                     }}
-                    className="absolute -top-16 left-1/4 w-56 h-56 rounded-full bg-radial from-[#dfff00]/14 via-[#00f0ff]/6 to-transparent blur-2xl pointer-events-none will-change-transform"
+                    className="absolute -top-16 left-1/4 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(223,255,0,0.20)_0%,rgba(0,212,230,0.08)_40%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(223,255,0,0.14)_0%,rgba(0,240,255,0.06)_40%,transparent_70%)] pointer-events-none will-change-transform"
                     style={{ opacity: 0 }}
                   />
 
@@ -690,8 +717,8 @@ export const ProjectsSection: React.FC = () => {
                     ref={el => {
                       mobileBarRefs.current[index] = el;
                     }}
-                    className={`absolute top-0 left-0 right-0 h-[2px] origin-left will-change-transform transition-colors duration-300 ${
-                      isCentered ? 'bg-[#dfff00]' : 'bg-white/25'
+                    className={`absolute top-0 left-0 right-0 h-[3px] dark:h-[2px] origin-left will-change-transform transition-colors duration-300 ${
+                      isCentered ? 'bg-gradient-to-r from-[#dfff00] via-[#b4e600] to-[#00b8c9] dark:bg-none dark:bg-[#dfff00]' : 'bg-[#C5C9AC] dark:bg-white/25'
                     }`}
                     style={{ transform: 'scaleX(0.2)' }}
                   />
@@ -716,35 +743,35 @@ export const ProjectsSection: React.FC = () => {
     <section
       id="section-work"
       ref={containerRef}
-      className="relative bg-[#121414] select-none"
+      className="relative bg-[#F4F5DF] dark:bg-[#121414] select-none transition-colors duration-200"
       style={{
-        height: `${Math.max(150, totalCards * 52)}vh`
+        height: `${Math.max(220, totalCards * 88)}vh`
       }}
     >
       {/* Sticky Fullscreen Viewport */}
-      <div className="sticky top-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between py-4 sm:py-6 bg-[#121414] relative">
+      <div className="sticky top-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between py-4 sm:py-6 bg-[#F4F5DF] dark:bg-[#121414] relative transition-colors duration-200">
         <MatrixBackground glowOpacity="subtle" />
 
         {/* 1. TOP HEADER & FILTER BAR */}
         <div
           ref={headerRef}
-          className="relative z-20 max-w-[1240px] w-full mx-auto px-6 sm:px-8 flex flex-row items-end justify-between gap-3 pt-12 sm:pt-14 pb-2 border-b border-white/10 will-change-transform"
+          className="relative z-20 max-w-[1240px] w-full mx-auto px-6 sm:px-8 flex flex-row items-end justify-between gap-3 pt-12 sm:pt-14 pb-2 border-b border-[#C5C9AC] dark:border-white/10 will-change-transform"
         >
           <div>
-            <div className="flex items-center gap-2 font-technical text-[11px] text-[#dfff00] tracking-widest uppercase mb-1">
-              <span className="w-2.5 h-2.5 bg-[#dfff00] inline-block"></span>
+            <div className="flex items-center gap-2 font-technical text-[11px] text-[#121414] dark:text-[#dfff00] tracking-widest uppercase mb-1 font-bold">
+              <span className="w-2.5 h-2.5 bg-[#dfff00] border border-[#121414] dark:border-transparent inline-block"></span>
               <span>[ SELECTED_ARCHITECTURE // CENTERED_SHOWCASE ]</span>
             </div>
-            <h2 className="font-display text-[32px] xl:text-[40px] text-white uppercase font-black tracking-tight leading-none">
+            <h2 className="font-display text-[32px] xl:text-[40px] text-[#121414] dark:text-white uppercase font-black tracking-tight leading-none">
               Featured Projects
             </h2>
-            <p className="text-[#a0a5a5] text-xs sm:text-sm mt-1 font-mono">
+            <p className="text-[#4A5252] dark:text-[#a0a5a5] text-xs sm:text-sm mt-1 font-mono">
               Live GitHub repository architecture cards. Scroll down to slide each project into center.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-[#161818] border border-white/10 rounded-sm">
+            <div className="flex items-center gap-1 p-1 bg-white/85 dark:bg-[#161818] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
               {(['ALL', 'Fullstack', 'AI / ML', 'Cybersecurity', 'Systems', 'Infrastructure'] as const).map(cat => (
                 <button
                   key={cat}
@@ -757,8 +784,8 @@ export const ProjectsSection: React.FC = () => {
                   }}
                   className={`font-technical text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     filter === cat
-                      ? 'bg-[#dfff00] text-[#121414] font-bold'
-                      : 'text-[#c6c9ab] hover:text-white hover:bg-[#202222]'
+                      ? 'bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-bold'
+                      : 'text-[#4A5252] hover:text-[#121414] hover:bg-[#F4F5DF] dark:text-[#c6c9ab] dark:hover:text-white dark:hover:bg-[#202222]'
                   }`}
                 >
                   {cat}
@@ -770,7 +797,7 @@ export const ProjectsSection: React.FC = () => {
               <button
                 onClick={() => scrollToCard(Math.max(0, activeIndex - 1))}
                 disabled={activeIndex === 0}
-                className="p-2 bg-[#181a1a] border border-white/10 hover:border-[#dfff00] text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
+                className="p-2 bg-white dark:bg-[#181a1a] border border-[#C5C9AC] dark:border-white/10 hover:border-[#121414] dark:hover:border-[#dfff00] text-[#121414] dark:text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
                 title="Previous Project"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -778,7 +805,7 @@ export const ProjectsSection: React.FC = () => {
               <button
                 onClick={() => scrollToCard(Math.min(totalCards - 1, activeIndex + 1))}
                 disabled={activeIndex >= totalCards - 1}
-                className="p-2 bg-[#181a1a] border border-white/10 hover:border-[#dfff00] text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
+                className="p-2 bg-white dark:bg-[#181a1a] border border-[#C5C9AC] dark:border-white/10 hover:border-[#121414] dark:hover:border-[#dfff00] text-[#121414] dark:text-white disabled:opacity-25 disabled:pointer-events-none rounded-sm transition-colors cursor-pointer"
                 title="Next Project"
               >
                 <ArrowRight className="w-4 h-4" />
@@ -790,14 +817,14 @@ export const ProjectsSection: React.FC = () => {
         {/* 2. HORIZONTAL SLIDING CARDS TRACK (Tight 16px-20px gap between cards!) */}
         <div className="relative z-10 w-full flex-1 flex items-center overflow-hidden my-auto py-1">
           {filteredProjects.length === 0 ? (
-            <div className="max-w-lg mx-auto rounded-md border border-white/10 bg-[#151818]/90 p-8 text-center">
-              <p className="font-technical text-xs text-neutral-400 uppercase tracking-wider">
+            <div className="max-w-lg mx-auto rounded-md border border-[#C5C9AC] dark:border-white/10 bg-white/90 dark:bg-[#151818]/90 p-8 text-center">
+              <p className="font-technical text-xs text-[#4A5252] dark:text-neutral-400 uppercase tracking-wider">
                 No active projects available in {filter === 'ALL' ? 'the showcase' : `${filter}`}.
               </p>
               {filter !== 'ALL' && (
                 <button
                   onClick={() => setFilter('ALL')}
-                  className="mt-3 px-4 py-1.5 bg-[#dfff00] text-[#121414] font-technical text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer"
+                  className="mt-3 px-4 py-1.5 bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-technical text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer"
                 >
                   Show All Projects
                 </button>
@@ -831,8 +858,8 @@ export const ProjectsSection: React.FC = () => {
                       }}
                       className={`w-full rounded-md border p-6 md:p-7 flex flex-col justify-between glass-panel relative overflow-hidden transform-gpu will-change-transform select-text max-h-[calc(100dvh-165px)] transition-[border-color,background-color,box-shadow,transform] duration-300 ease-out ${
                         isCentered
-                          ? 'border-[#dfff00] bg-[#151818]/95 ring-1 ring-[#dfff00]/45 shadow-[0_22px_55px_rgba(0,0,0,0.65)]'
-                          : 'border-white/10 bg-[#121414]/90 hover:border-white/30'
+                          ? 'border-[#121414] bg-white/95 ring-2 ring-[#dfff00]/80 shadow-[0_22px_55px_rgba(18,20,20,0.12)] dark:border-[#dfff00] dark:bg-[#151818]/95 dark:ring-1 dark:ring-[#dfff00]/45 dark:shadow-[0_22px_55px_rgba(0,0,0,0.65)]'
+                          : 'border-[#C5C9AC] bg-white/85 hover:border-[#00C4D8]/65 dark:border-white/10 dark:bg-[#121414]/90 dark:hover:border-white/30'
                       }`}
                     >
                       {/* Cursor-Following Radial Highlight */}
@@ -840,7 +867,7 @@ export const ProjectsSection: React.FC = () => {
                         ref={el => {
                           cursorSpotRefs.current[index] = el;
                         }}
-                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-radial from-[#dfff00]/12 via-[#00f0ff]/6 to-transparent blur-2xl pointer-events-none transition-opacity duration-300 will-change-transform"
+                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full bg-[radial-gradient(circle,rgba(223,255,0,0.16)_0%,rgba(0,212,230,0.06)_40%,transparent_70%)] dark:bg-[radial-gradient(circle,rgba(223,255,0,0.12)_0%,rgba(0,240,255,0.05)_40%,transparent_70%)] pointer-events-none transition-opacity duration-300 will-change-transform"
                         style={{ opacity: 0 }}
                       />
 
@@ -849,13 +876,13 @@ export const ProjectsSection: React.FC = () => {
                         ref={el => {
                           sheenRefs.current[index] = el;
                         }}
-                        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none will-change-transform"
+                        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 dark:via-white/10 to-transparent pointer-events-none will-change-transform"
                         style={{ opacity: 0 }}
                       />
 
                       <div
-                        className={`absolute top-0 left-0 h-[2px] transition-all duration-500 ${
-                          isCentered ? 'w-full bg-[#dfff00]' : 'w-20 bg-white/20'
+                        className={`absolute top-0 left-0 h-[3px] dark:h-[2px] transition-all duration-500 ${
+                          isCentered ? 'w-full bg-gradient-to-r from-[#dfff00] via-[#b4e600] to-[#00b8c9] dark:bg-none dark:bg-[#dfff00]' : 'w-20 bg-[#C5C9AC] dark:bg-white/20'
                         }`}
                       />
 
@@ -880,17 +907,17 @@ export const ProjectsSection: React.FC = () => {
         </div>
 
         {/* 3. BOTTOM PROGRESS BAR & JUMP DOTS */}
-        <div className="relative z-20 max-w-[1240px] w-full mx-auto px-6 sm:px-8 pt-2 border-t border-white/10 flex items-center justify-between gap-2.5">
+        <div className="relative z-20 max-w-[1240px] w-full mx-auto px-6 sm:px-8 pt-2 border-t border-[#C5C9AC] dark:border-white/10 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
-            <span className="font-technical text-[10px] text-[#dfff00] font-bold">STREAM:</span>
-            <div className="w-56 h-1 bg-[#1e2020] rounded-full overflow-hidden border border-white/10 relative">
+            <span className="font-technical text-[10px] text-[#121414] dark:text-[#dfff00] font-bold">STREAM:</span>
+            <div className="w-56 h-1 bg-white dark:bg-[#1e2020] rounded-full overflow-hidden border border-[#C5C9AC] dark:border-white/10 relative">
               <div
                 ref={progressBarRef}
-                className="w-full h-full bg-gradient-to-r from-[#dfff00] to-cyan-400 origin-left will-change-transform"
+                className="w-full h-full bg-gradient-to-r from-[#b4d600] via-[#dfff00] to-[#00b4c6] dark:from-[#dfff00] dark:to-cyan-400 origin-left will-change-transform"
                 style={{ transform: 'scaleX(0)' }}
               />
             </div>
-            <span className="font-technical text-[10px] text-white/60 font-mono tabular-nums">
+            <span className="font-technical text-[10px] text-[#4A5252] dark:text-white/60 font-mono tabular-nums">
               {progressPct}%
             </span>
           </div>
@@ -901,14 +928,14 @@ export const ProjectsSection: React.FC = () => {
                 key={idx}
                 onClick={() => scrollToCard(idx)}
                 className={`h-1.5 transition-all duration-300 rounded-full cursor-pointer ${
-                  activeIndex === idx ? 'w-6 bg-[#dfff00]' : 'w-2 bg-white/20 hover:bg-white/40'
+                  activeIndex === idx ? 'w-6 bg-[#121414] dark:bg-[#dfff00]' : 'w-2 bg-[#C5C9AC] hover:bg-[#121414]/60 dark:bg-white/20 dark:hover:bg-white/40'
                 }`}
                 title={`Jump to project #${idx + 1}`}
               />
             ))}
           </div>
 
-          <div className="font-technical text-[10px] text-white/40">
+          <div className="font-technical text-[10px] text-[#4A5252] dark:text-white/40">
             SCROLL TO ADVANCE HORIZONTALLY
           </div>
         </div>

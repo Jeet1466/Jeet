@@ -1,10 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../data/store';
-import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { Menu, X, ArrowUpRight, Sun, Moon } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const { setIsContactOpen, config } = useApp();
+  const { setIsContactOpen, config, theme, toggleTheme } = useApp();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isOver3D, setIsOver3D] = useState(true);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const threshold = window.innerHeight * 0.42;
+      setIsOver3D(window.scrollY < threshold);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Close nav on ESC key
   useEffect(() => {
@@ -40,7 +51,13 @@ export const Navbar: React.FC = () => {
             }}
             className="bg-transparent border-none p-0 flex items-center gap-2.5 cursor-pointer group hover:opacity-90 transition-opacity focus:outline-none"
           >
-            <span className="font-display text-[clamp(1.15rem,4vw,1.875rem)] text-[#dfff00] tracking-tight uppercase font-black whitespace-nowrap">
+            <span
+              className={`font-display text-[clamp(1.15rem,4vw,1.875rem)] tracking-tight uppercase font-black whitespace-nowrap transition-all duration-300 ${
+                isOver3D
+                  ? 'text-[#121414] [text-shadow:0_1px_0_rgba(255,255,255,0.5)] dark:text-[#dfff00] dark:[text-shadow:0_1px_0_rgba(0,0,0,0.55)]'
+                  : 'text-[#121414] dark:text-[#dfff00]'
+              }`}
+            >
               {config.ownerName || 'JEET PATEL'}
             </span>
           </button>
@@ -48,10 +65,21 @@ export const Navbar: React.FC = () => {
 
         {/* Floating Action Buttons */}
         <div className="pointer-events-auto flex items-center gap-2 sm:gap-2.5">
+          {/* Theme Toggle (Night / Morning) */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="border border-[#121414]/30 bg-[#F9FBE5]/95 text-[#121414] hover:bg-[#dfff00] hover:border-[#121414] dark:border-[#dfff00]/50 dark:bg-[#121414]/70 dark:text-[#dfff00] dark:hover:bg-[#dfff00]/15 p-2 sm:p-2.5 rounded-sm active:scale-95 transition-all cursor-pointer shadow-xs dark:shadow-none"
+            title={theme === 'dark' ? 'Switch to Light Mode (Morning)' : 'Switch to Dark Mode (Night)'}
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
           {/* Contact button */}
           <button
             onClick={() => setIsContactOpen(true)}
-            className="bg-[#dfff00] text-[#121414] font-technical text-[11px] sm:text-[12px] py-2 sm:py-2.5 px-3.5 sm:px-5 rounded-sm uppercase tracking-widest font-bold hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+            className="bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-technical text-[11px] sm:text-[12px] py-2 sm:py-2.5 px-3.5 sm:px-5 rounded-sm uppercase tracking-widest font-bold hover:brightness-105 active:scale-95 transition-all cursor-pointer"
           >
             Contact
           </button>
@@ -59,11 +87,11 @@ export const Navbar: React.FC = () => {
           {/* Menu button */}
           <button
             onClick={() => setIsMenuOpen(true)}
-            className="border border-[#dfff00]/70 text-[#dfff00] font-technical text-[11px] sm:text-[12px] py-2 sm:py-2.5 px-3.5 sm:px-4 rounded-sm hover:bg-[#dfff00]/10 uppercase tracking-widest font-semibold flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
+            className="border border-[#121414]/40 bg-[#F9FBE5]/95 text-[#121414] hover:bg-[#121414] hover:text-[#dfff00] hover:border-[#121414] dark:bg-transparent dark:border-[#dfff00]/70 dark:text-[#dfff00] dark:hover:bg-[#dfff00]/10 font-technical text-[11px] sm:text-[12px] py-2 sm:py-2.5 px-3.5 sm:px-4 rounded-sm uppercase tracking-widest font-semibold flex items-center gap-2 active:scale-95 transition-all cursor-pointer shadow-xs dark:shadow-none"
             title="Open Navigation Menu"
             aria-label="Open Navigation Matrix"
           >
-            <Menu className="w-4 h-4 text-[#dfff00]" />
+            <Menu className="w-4 h-4" />
             <span className="hidden sm:inline">MENU</span>
           </button>
         </div>
@@ -73,7 +101,7 @@ export const Navbar: React.FC = () => {
       {/* FULLSCREEN KINETIC NAVLINKS PAGE / MATRIX OVERLAY */}
       {/* ======================================================== */}
       {isMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0a0c0c]/98 backdrop-blur-2xl flex flex-col justify-between p-6 sm:p-12 md:p-16 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-[#0a0c0c]/[0.98] flex flex-col justify-between p-6 sm:p-12 md:p-16 animate-in fade-in duration-200">
           {/* Top Header of Nav Overlay */}
           <div className="flex justify-between items-center border-b border-white/10 pb-6">
             <div className="flex items-center gap-3">
@@ -175,6 +203,14 @@ export const Navbar: React.FC = () => {
 
             <div className="flex items-center gap-6">
               <button
+                type="button"
+                onClick={toggleTheme}
+                className="text-white/75 hover:text-[#dfff00] uppercase font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                <span>{theme === 'dark' ? 'Morning Mode' : 'Night Mode'}</span>
+              </button>
+              <button
                 onClick={() => {
                   setIsMenuOpen(false);
                   setIsContactOpen(true);
@@ -183,7 +219,6 @@ export const Navbar: React.FC = () => {
               >
                 Contact →
               </button>
-              
             </div>
           </div>
         </div>
