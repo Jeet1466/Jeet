@@ -37,14 +37,7 @@
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-  }
-
-  /* Scoped theme crossfade enabled only during toggle so scrolling stays 100% overhead-free */
-  html.theme-transitioning,
-  html.theme-transitioning *:not(canvas):not(.no-theme-transition) {
-    transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
-    transition-duration: 0.65s !important;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   h1, h2, h3, h4, .font-display {

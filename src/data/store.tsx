@@ -316,30 +316,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [config]);
 
-  const themeTransitionTimerRef = useRef<number | null>(null);
-  const didMountThemeRef = useRef(false);
-
-  // Sync theme class on <html>, localStorage, and theme-color meta with scoped smooth crossfade
+  // Sync theme class on <html>, localStorage, and theme-color meta cleanly without forced reflow
   useEffect(() => {
     const isDark = theme === 'dark';
-    const root = document.documentElement;
-
-    if (didMountThemeRef.current) {
-      root.classList.add('theme-transitioning');
-      if (themeTransitionTimerRef.current !== null) {
-        window.clearTimeout(themeTransitionTimerRef.current);
-      }
-      // Force style commit before toggling class so every surface animates synchronously
-      void root.offsetHeight;
-      themeTransitionTimerRef.current = window.setTimeout(() => {
-        root.classList.remove('theme-transitioning');
-        themeTransitionTimerRef.current = null;
-      }, 720);
-    } else {
-      didMountThemeRef.current = true;
-    }
-
-    root.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle('dark', isDark);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) {
       meta.content = isDark ? '#121414' : '#F9FBE5';
@@ -350,15 +330,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Theme storage failed', e);
     }
   }, [theme]);
-
-  useEffect(() => {
-    return () => {
-      if (themeTransitionTimerRef.current !== null) {
-        window.clearTimeout(themeTransitionTimerRef.current);
-      }
-      document.documentElement.classList.remove('theme-transitioning');
-    };
-  }, []);
 
   // Helper to track pending project upserts and flush cleanly to Firestore
   const persistSingleProject = (project: Project) => {

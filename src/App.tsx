@@ -14,8 +14,11 @@ import { Footer } from './components/Footer';
 import { ContactModal } from './components/ContactModal';
 import { KineticDesktop3D } from './components/KineticDesktop3D';
 import { FloatingBot } from './components/FloatingBot';
-import { AdminPanel } from './components/AdminPanel';
 import { X } from 'lucide-react';
+
+const AdminPanel = React.lazy(() =>
+  import('./components/AdminPanel').then((mod) => ({ default: mod.AdminPanel }))
+);
 
 const MainContent: React.FC = () => {
   const {
@@ -188,7 +191,11 @@ const MainContent: React.FC = () => {
 
   // If in admin mode or admin is open, render AdminPanel directly
   if (screen === 'admin' || isAdminOpen) {
-    return <AdminPanel />;
+    return (
+      <React.Suspense fallback={<div className="min-h-screen bg-[#121414]" />}>
+        <AdminPanel />
+      </React.Suspense>
+    );
   }
 
   return (

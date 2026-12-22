@@ -31,6 +31,7 @@ export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
 
       const rect = root.getBoundingClientRect();
       const vh = window.innerHeight || 800;
+      if (rect.bottom < -120 || rect.top > vh + 120) return;
       const center = rect.top + rect.height * 0.5;
       const norm = clamp((vh * 0.5 - center) / Math.max(vh + rect.height * 0.5, 1), -1, 1);
 

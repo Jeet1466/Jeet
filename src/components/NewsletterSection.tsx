@@ -72,11 +72,16 @@ export const NewsletterSection: React.FC = () => {
       }
 
       if (cardRef.current) {
-        const scale = 0.96 + 0.04 * enter;
-        const y = (1 - enter) * 26;
-        const rotX = (1 - enter) * 3;
+        const isCompact = window.innerWidth < 768;
+        const scale = (isCompact ? 0.98 : 0.96) + (isCompact ? 0.02 : 0.04) * enter;
+        const y = (1 - enter) * (isCompact ? 16 : 26);
         cardRef.current.style.opacity = (0.45 + 0.55 * enter).toFixed(3);
-        cardRef.current.style.transform = `perspective(1200px) translate3d(0, ${y.toFixed(2)}px, 0) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        if (isCompact) {
+          cardRef.current.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        } else {
+          const rotX = (1 - enter) * 3;
+          cardRef.current.style.transform = `perspective(1200px) translate3d(0, ${y.toFixed(2)}px, 0) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        }
       }
 
       if (topLineRef.current) {
@@ -149,14 +154,14 @@ export const NewsletterSection: React.FC = () => {
   };
 
   return (
-    <section ref={sectionRef} id="section-newsletter" className="py-24 px-4 sm:px-8 md:px-16 border-t border-[#C5C9AC] dark:border-[#dfff00]/20 bg-[#F9FBE5] dark:bg-[#141616] relative overflow-hidden transition-colors duration-200">
+    <section ref={sectionRef} id="section-newsletter" className="py-16 sm:py-24 px-4 sm:px-8 md:px-16 border-t border-[#C5C9AC] dark:border-[#dfff00]/20 bg-[#F9FBE5] dark:bg-[#141616] relative overflow-hidden transition-colors duration-200">
       {/* Matrix Background with Scroll Parallax */}
       <MatrixBackground glowOpacity="subtle" />
 
       <div className="max-w-[1200px] mx-auto relative z-10">
         <div
           ref={cardRef}
-          className="glass-panel p-6 sm:p-12 md:p-16 rounded-md border border-[#C5C9AC] dark:border-white/10 bg-white/90 dark:bg-[#121414]/90 relative overflow-hidden shadow-[0_20px_50px_rgba(18,20,20,0.08)] dark:shadow-2xl transform-gpu will-change-transform"
+          className="glass-panel p-5 sm:p-12 md:p-16 rounded-md border border-[#C5C9AC] dark:border-white/10 bg-white/90 dark:bg-[#121414]/90 relative overflow-hidden shadow-[0_20px_50px_rgba(18,20,20,0.08)] dark:shadow-2xl transform-gpu will-change-transform"
         >
           {/* Scroll-driven top border energy trace */}
           <div
@@ -180,10 +185,10 @@ export const NewsletterSection: React.FC = () => {
             {/* Left Column: Dispatch Brief */}
             <div ref={leftColRef} className="lg:col-span-6 will-change-transform">
               <div className="font-technical text-[12px] text-[#00A8BA] dark:text-[#dfff00] tracking-widest uppercase mb-3 font-bold flex items-center gap-2">
-                <Radio className="w-4 h-4 text-[#00C4D8] dark:text-[#dfff00] animate-pulse" />
+                <Radio className="w-4 h-4 text-[#00C4D8] dark:text-[#dfff00]" />
                 <span>[ Newslatter ]</span>
               </div>
-              <h2 className="font-display text-[32px] sm:text-[42px] font-black text-[#121414] dark:text-white uppercase tracking-tight mb-4 leading-tight">
+              <h2 className="font-display text-[28px] sm:text-[42px] font-black text-[#121414] dark:text-white uppercase tracking-tight mb-4 leading-tight">
                 Subscribe &
                 <br />
                 <span className="bg-[#dfff00]/80 px-1.5 inline-block dark:bg-transparent dark:px-0 text-[#121414] dark:text-[#dfff00]">follow the build</span>

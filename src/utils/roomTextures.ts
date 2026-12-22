@@ -39,7 +39,7 @@ export interface WoodTextureSet {
  * at night, and warm & sunlit under golden morning daylight.
  */
 export function createWoodFloorTextures(anisotropy: number): WoodTextureSet {
-  const size = 1024;
+  const size = 512;
   const rand = seededRand(1042);
 
   const albedo = document.createElement('canvas');
@@ -91,7 +91,7 @@ export function createWoodFloorTextures(anisotropy: number): WoodTextureSet {
       rctx.fillRect(seg.x, y, seg.w, plankH);
 
       // Fine organic wood grain streaks
-      const streakCount = 34 + Math.floor(rand() * 20);
+      const streakCount = 16 + Math.floor(rand() * 10);
       for (let g = 0; g < streakCount; g++) {
         const gy = y + rand() * plankH;
         const dark = rand() > 0.42;
@@ -241,7 +241,7 @@ export function createPlasterWallTextures(anisotropy: number): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
 } {
-  const size = 1024;
+  const size = 512;
   const rand = seededRand(5052);
   const albedo = document.createElement('canvas');
   const bump = document.createElement('canvas');
@@ -276,7 +276,7 @@ export function createPlasterWallTextures(anisotropy: number): {
   }
 
   // Ultra-fine silky mineral micro-grain (almost invisible — prevents sterile CG plastic look)
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 600; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const lighter = rand() > 0.5;
@@ -490,86 +490,80 @@ export function createChairMeshTextures(anisotropy: number): {
   const rctx = rough.getContext('2d')!;
   const alctx = alpha.getContext('2d')!;
 
-  // Dark deep open-air pores (partially translucent so light softly filters through the seatback)
-  actx.fillStyle = '#0c0f12';
+  // Clean open-air perforations so the daylight window & rear white Y-frame softly show through
+  actx.clearRect(0, 0, size, size);
+  actx.fillStyle = '#2c3035';
   actx.fillRect(0, 0, size, size);
-  bctx.fillStyle = '#0a0a0a';
+  bctx.fillStyle = '#080808';
   bctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = '#f5f5f5';
+  rctx.fillStyle = '#f2f2f2';
   rctx.fillRect(0, 0, size, size);
-  alctx.fillStyle = '#181818'; // crisp airy perforations
+  alctx.fillStyle = '#242424'; // airy translucent open grid pores matching reference photo
   alctx.fillRect(0, 0, size, size);
 
-  const rand = seededRand(7123);
+  const rand = seededRand(8419);
   const cell = 16;
 
-  // First pass: soft dark interstitial micro-weft yarn
-  for (let y = 0; y < size; y += cell) {
-    const rowOff = ((y / cell) & 1) * (cell * 0.5);
-    for (let x = -cell; x < size + cell; x += cell) {
-      const cx = x + rowOff;
-      // Vertical connecting rib thread
-      const rTone = 32 + Math.round(rand() * 14);
-      const vg = actx.createLinearGradient(cx, y, cx + 4, y);
-      vg.addColorStop(0, `rgb(${rTone - 12},${rTone - 10},${rTone - 8})`);
-      vg.addColorStop(0.5, `rgb(${rTone + 22},${rTone + 25},${rTone + 29})`);
-      vg.addColorStop(1, `rgb(${rTone - 10},${rTone - 8},${rTone - 6})`);
+  // Vertical warp monofilament strands (paired architectural weave)
+  for (let x = 0; x < size; x += cell) {
+    const shade = 104 + Math.round(rand() * 14);
+    for (const off of [2, 9]) {
+      const vg = actx.createLinearGradient(x + off, 0, x + off + 3.4, 0);
+      vg.addColorStop(0, `rgb(${shade - 26},${shade - 24},${shade - 20})`);
+      vg.addColorStop(0.5, `rgb(${shade + 22},${shade + 24},${shade + 28})`);
+      vg.addColorStop(1, `rgb(${shade - 28},${shade - 26},${shade - 22})`);
       actx.fillStyle = vg;
-      actx.fillRect(cx - 1.8, y, 3.6, cell);
+      actx.fillRect(x + off, 0, 3.4, size);
 
-      bctx.fillStyle = '#8e8e8e';
-      bctx.fillRect(cx - 1.8, y, 3.6, cell);
-      rctx.fillStyle = '#b6b6b6';
-      rctx.fillRect(cx - 1.8, y, 3.6, cell);
+      bctx.fillStyle = '#9c9c9c';
+      bctx.fillRect(x + off, 0, 3.4, size);
+      rctx.fillStyle = '#e0e0e0';
+      rctx.fillRect(x + off, 0, 3.4, size);
       alctx.fillStyle = '#ececec';
-      alctx.fillRect(cx - 1.8, y, 3.6, cell);
+      alctx.fillRect(x + off, 0, 3.4, size);
     }
   }
 
-  // Second pass: raised tubular sinusoidal elastomeric horizontal tension filaments (signature Herman Miller Pellicle weave)
+  // Horizontal elastomeric tension weft ribs (crisp matte charcoal-grey interlaced pairs)
   for (let y = 0; y < size; y += cell) {
-    const shade = 44 + Math.round(rand() * 14);
-    const hg = actx.createLinearGradient(0, y + 2, 0, y + 9);
-    hg.addColorStop(0, `rgb(${shade - 16},${shade - 14},${shade - 11})`);
-    hg.addColorStop(0.32, `rgb(${shade + 32},${shade + 36},${shade + 42})`); // cylindrical specular ridge
-    hg.addColorStop(0.65, `rgb(${shade + 8},${shade + 11},${shade + 16})`);
-    hg.addColorStop(1, `rgb(${shade - 20},${shade - 18},${shade - 14})`);
+    const shade = 116 + Math.round(rand() * 16);
+    const hg = actx.createLinearGradient(0, y + 2, 0, y + 10);
+    hg.addColorStop(0, `rgb(${shade - 30},${shade - 28},${shade - 24})`);
+    hg.addColorStop(0.38, `rgb(${shade + 32},${shade + 34},${shade + 38})`);
+    hg.addColorStop(0.7, `rgb(${shade + 6},${shade + 8},${shade + 12})`);
+    hg.addColorStop(1, `rgb(${shade - 34},${shade - 32},${shade - 28})`);
     actx.fillStyle = hg;
-    actx.fillRect(0, y + 2, size, 6.8);
+    actx.fillRect(0, y + 2.2, size, 7.2);
 
-    const bg = bctx.createLinearGradient(0, y + 2, 0, y + 9);
-    bg.addColorStop(0, '#484848');
-    bg.addColorStop(0.45, '#f2f2f2');
-    bg.addColorStop(1, '#363636');
+    const bg = bctx.createLinearGradient(0, y + 2.2, 0, y + 9.4);
+    bg.addColorStop(0, '#444444');
+    bg.addColorStop(0.46, '#f6f6f6');
+    bg.addColorStop(1, '#343434');
     bctx.fillStyle = bg;
-    bctx.fillRect(0, y + 2, size, 6.8);
+    bctx.fillRect(0, y + 2.2, size, 7.2);
 
-    const rg = rctx.createLinearGradient(0, y + 2, 0, y + 9);
-    rg.addColorStop(0, '#d8d8d8');
-    rg.addColorStop(0.4, '#7a7a7a'); // satin elastomeric sheen on crest
-    rg.addColorStop(1, '#dcdcdc');
-    rctx.fillStyle = rg;
-    rctx.fillRect(0, y + 2, size, 6.8);
+    rctx.fillStyle = '#dcdcdc';
+    rctx.fillRect(0, y + 2.2, size, 7.2);
 
     alctx.fillStyle = '#ffffff';
-    alctx.fillRect(0, y + 2.2, size, 6.4);
+    alctx.fillRect(0, y + 2.2, size, 6.8);
 
-    // Subtle twisted monofilament wrap knots at intersections
-    const rowOff = ((y / cell) & 1) * (cell * 0.5);
-    for (let x = -cell; x < size + cell; x += cell) {
-      const kx = x + rowOff;
-      actx.fillStyle = 'rgba(205,214,225,0.14)';
-      actx.fillRect(kx - 1, y + 3, 2, 2);
-      actx.fillStyle = 'rgba(0,0,0,0.34)';
-      actx.fillRect(kx - 2, y + 7.5, 4, 1.5);
+    // Subtle crisp alternating interlacing highlight ticks
+    const rowShift = ((y / cell) & 1) * 8;
+    for (let x = 0; x < size; x += cell) {
+      const ix = (x + rowShift) % size;
+      actx.fillStyle = 'rgba(218,224,232,0.22)';
+      actx.fillRect(ix + 1.5, y + 3.2, 3.0, 2.2);
+      actx.fillStyle = 'rgba(10,12,15,0.42)';
+      actx.fillRect(ix + 1.0, y + 8.0, 4.0, 1.4);
     }
   }
 
   return {
-    map: finalizeTexture(albedo, 11, 11, true, anisotropy),
-    bumpMap: finalizeTexture(bump, 11, 11, false, anisotropy),
-    roughnessMap: finalizeTexture(rough, 11, 11, false, anisotropy),
-    alphaMap: finalizeTexture(alpha, 11, 11, false, anisotropy)
+    map: finalizeTexture(albedo, 1.6, 1.6, true, anisotropy),
+    bumpMap: finalizeTexture(bump, 1.6, 1.6, false, anisotropy),
+    roughnessMap: finalizeTexture(rough, 1.6, 1.6, false, anisotropy),
+    alphaMap: finalizeTexture(alpha, 1.6, 1.6, false, anisotropy)
   };
 }
 
@@ -1964,7 +1958,7 @@ export function createDracaenaLeafTextures(anisotropy: number): {
  * Generates authentic fine-grain semi-aniline matte black leather textures for ergonomic seat cushion
  */
 export function createLeatherTextures(anisotropy: number): WoodTextureSet {
-  const size = 512;
+  const size = 256;
   const rand = seededRand(9317);
   const albedo = document.createElement('canvas');
   const bump = document.createElement('canvas');
@@ -1997,29 +1991,22 @@ export function createLeatherTextures(anisotropy: number): WoodTextureSet {
   rctx.fillStyle = wearR;
   rctx.fillRect(0, 0, size, size);
 
-  // Fine semi-aniline full-grain leather micro-pebble texture (subtle, matte, zero noisy speckles)
-  for (let i = 0; i < 4800; i++) {
+  // Fine semi-aniline full-grain leather micro-pebble texture (fast fillRect, zero main-thread ellipse stall)
+  for (let i = 0; i < 900; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const rx = 1.0 + rand() * 1.9;
-    const ry = 0.9 + rand() * 1.6;
-    const ang = rand() * Math.PI;
+    const rx = 1.0 + rand() * 1.4;
+    const ry = 0.9 + rand() * 1.3;
     const hi = rand() > 0.4;
 
     actx.fillStyle = hi ? `rgba(46,50,56,${0.08 + rand() * 0.09})` : `rgba(12,14,17,${0.12 + rand() * 0.1})`;
-    actx.beginPath();
-    actx.ellipse(x, y, rx, ry, ang, 0, Math.PI * 2);
-    actx.fill();
+    actx.fillRect(x, y, rx, ry);
 
     bctx.fillStyle = hi ? `rgba(154,154,154,${0.18 + rand() * 0.16})` : `rgba(74,74,74,${0.2 + rand() * 0.16})`;
-    bctx.beginPath();
-    bctx.ellipse(x, y, rx, ry, ang, 0, Math.PI * 2);
-    bctx.fill();
+    bctx.fillRect(x, y, rx, ry);
 
     rctx.fillStyle = hi ? 'rgba(132,132,132,0.16)' : 'rgba(176,176,176,0.18)';
-    rctx.beginPath();
-    rctx.ellipse(x, y, rx, ry, ang, 0, Math.PI * 2);
-    rctx.fill();
+    rctx.fillRect(x, y, rx, ry);
   }
 
   // Subtle organic comfort creases radiating near center and bolsters
@@ -2056,7 +2043,7 @@ export function createPolymerStippleTextures(anisotropy: number): {
   bumpMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
 } {
-  const size = 256;
+  const size = 128;
   const rand = seededRand(3344);
   const bump = document.createElement('canvas');
   const rough = document.createElement('canvas');
@@ -2070,7 +2057,7 @@ export function createPolymerStippleTextures(anisotropy: number): {
   rctx.fillStyle = '#868686';
   rctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 4200; i++) {
+  for (let i = 0; i < 800; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const v = 96 + Math.floor(rand() * 68);
@@ -2091,7 +2078,7 @@ export function createPolymerStippleTextures(anisotropy: number): {
  * Photorealistic aged Tuscan terracotta clay PBR texture with mineral efflorescence & wheel-thrown ridges
  */
 export function createTerracottaTextures(anisotropy: number): WoodTextureSet {
-  const size = 512;
+  const size = 256;
   const rand = seededRand(4129);
   const albedo = document.createElement('canvas');
   const bump = document.createElement('canvas');
@@ -2147,7 +2134,7 @@ export function createTerracottaTextures(anisotropy: number): WoodTextureSet {
   }
 
   // Fine mineral grit & tiny clay pores
-  for (let i = 0; i < 3800; i++) {
+  for (let i = 0; i < 800; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const r = 0.6 + rand() * 1.4;
@@ -2894,3 +2881,119 @@ export function createBrushedAluminumTextures(anisotropy: number): {
   };
 }
 
+/**
+ * Generates architectural board-formed / honed limestone concrete facade textures
+ * with crisp horizontal panel reveal seams, tie-rod form holes, micro-pitting,
+ * and subtle vertical rain-weathering for photorealistic exterior balcony walls.
+ */
+export function createBoardFormedConcreteTextures(anisotropy: number): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const s = 512;
+  const albedo = document.createElement('canvas');
+  const bump = document.createElement('canvas');
+  const rough = document.createElement('canvas');
+  albedo.width = bump.width = rough.width = s;
+  albedo.height = bump.height = rough.height = s;
+  const actx = albedo.getContext('2d')!;
+  const bctx = bump.getContext('2d')!;
+  const rctx = rough.getContext('2d')!;
+
+  const rand = seededRand(4409);
+
+  // Warm honed architectural limestone-concrete base tone (realistic urban facade, never flat grey)
+  actx.fillStyle = '#c5bfb5';
+  actx.fillRect(0, 0, s, s);
+  bctx.fillStyle = '#8a8a8a';
+  bctx.fillRect(0, 0, s, s);
+  rctx.fillStyle = '#d6d6d6';
+  rctx.fillRect(0, 0, s, s);
+
+  // Subtle horizontal board-formed courses & per-band mineral variation
+  const bands = 8;
+  const bh = s / bands;
+  for (let i = 0; i < bands; i++) {
+    const y = i * bh;
+    const delta = Math.round((rand() - 0.5) * 18);
+    const r = 194 + delta;
+    const g = 188 + delta;
+    const b = 178 + delta;
+    actx.fillStyle = `rgb(${r},${g},${b})`;
+    actx.fillRect(0, y, s, bh);
+
+    // Subtle organic wood-form grain lines impressed into concrete
+    for (let gy = 0; gy < bh; gy += 2) {
+      const a = 0.025 + rand() * 0.04;
+      actx.fillStyle = rand() > 0.5 ? `rgba(70,64,58,${a})` : `rgba(240,235,225,${a * 0.7})`;
+      actx.fillRect(0, y + gy, s, 1);
+      const bv = 122 + Math.round((rand() - 0.5) * 28);
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.fillRect(0, y + gy, s, 1);
+    }
+
+    // Crisp recessed formwork seam line
+    actx.fillStyle = 'rgba(58,52,46,0.42)';
+    actx.fillRect(0, y, s, 2);
+    actx.fillStyle = 'rgba(245,240,232,0.22)';
+    actx.fillRect(0, y + 2, s, 1.5);
+    bctx.fillStyle = '#2a2a2a';
+    bctx.fillRect(0, y, s, 2.5);
+    rctx.fillStyle = '#ececec';
+    rctx.fillRect(0, y, s, 2.5);
+
+    // Authentic recessed tie-rod cone holes (2 per horizontal plank band)
+    for (const tx of [s * 0.25, s * 0.75]) {
+      const cx = tx + (rand() - 0.5) * 4;
+      const cy = y + bh * 0.5;
+      actx.fillStyle = 'rgba(42,38,34,0.58)';
+      actx.beginPath();
+      actx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+      actx.fill();
+      actx.fillStyle = 'rgba(92,86,80,0.28)';
+      actx.beginPath();
+      actx.arc(cx, cy + 5, 6.5, 0, Math.PI * 2);
+      actx.fill();
+      bctx.fillStyle = '#181818';
+      bctx.beginPath();
+      bctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+      bctx.fill();
+    }
+  }
+
+  // Vertical architectural expansion joint
+  for (const vx of [0, s / 2]) {
+    actx.fillStyle = 'rgba(52,48,44,0.34)';
+    actx.fillRect(vx, 0, 2, s);
+    bctx.fillStyle = '#323232';
+    bctx.fillRect(vx, 0, 2, s);
+  }
+
+  // Fine mineral pitting & subtle vertical atmospheric rain streaks
+  for (let p = 0; p < 450; p++) {
+    const px = rand() * s;
+    const py = rand() * s;
+    const pr = 0.6 + rand() * 1.6;
+    const dark = rand() > 0.38;
+    actx.fillStyle = dark ? 'rgba(65,60,55,0.14)' : 'rgba(248,244,238,0.12)';
+    actx.fillRect(px, py, pr, pr);
+    bctx.fillStyle = dark ? '#585858' : '#b2b2b2';
+    bctx.fillRect(px, py, pr, pr);
+  }
+  for (let w = 0; w < 18; w++) {
+    const wx = rand() * s;
+    const wh = 40 + rand() * 180;
+    const sg = actx.createLinearGradient(0, 0, 0, wh);
+    sg.addColorStop(0, `rgba(52,48,44,${(0.05 + rand() * 0.08).toFixed(3)})`);
+    sg.addColorStop(1, 'rgba(52,48,44,0)');
+    actx.fillStyle = sg;
+    actx.fillRect(wx, 0, 2 + rand() * 6, wh);
+  }
+
+  return {
+    map: finalizeTexture(albedo, 1.8, 1.8, true, anisotropy),
+    bumpMap: finalizeTexture(bump, 1.8, 1.8, false, anisotropy),
+    roughnessMap: finalizeTexture(rough, 1.8, 1.8, false, anisotropy)
+  };
+}

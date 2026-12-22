@@ -182,14 +182,23 @@ export const KineticScrollHero: React.FC = () => {
   // Touch & Keyboard handlers (advance from 3D stage directly onto the Hero screen)
   useEffect(() => {
     let touchStartY = 0;
+    let touchStartX = 0;
+    let startedOnCanvas = false;
 
     const onTouchStart = (e: TouchEvent) => {
+      startedOnCanvas = e.target instanceof HTMLCanvasElement;
       touchStartY = e.touches[0].clientY;
+      touchStartX = e.touches[0].clientX;
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      if (startedOnCanvas) {
+        startedOnCanvas = false;
+        return;
+      }
       const deltaY = touchStartY - e.changedTouches[0].clientY;
-      if (window.scrollY <= 10 && deltaY > 35) {
+      const deltaX = touchStartX - e.changedTouches[0].clientX;
+      if (window.scrollY <= 10 && deltaY > 75 && Math.abs(deltaY) > Math.abs(deltaX) * 1.8) {
         scrollToHeroScreen();
       }
     };
@@ -237,7 +246,7 @@ export const KineticScrollHero: React.FC = () => {
           ref={hudRef}
           className="absolute inset-0 pointer-events-none z-20 flex items-start pt-24 sm:items-center sm:pt-0 px-5 sm:px-8 md:px-12 lg:px-16 will-change-[opacity,transform]"
         >
-          <div className="relative max-w-[calc(100%-5rem)] sm:max-w-xl md:max-w-2xl">
+          <div className="relative max-w-[calc(100%-4.75rem)] sm:max-w-xl md:max-w-2xl">
             <h1 className="relative font-display text-[clamp(1.85rem,6.5vw,4.5rem)] text-[#fafbf7] dark:text-white uppercase font-black leading-[0.94] tracking-tighter [text-shadow:0_-0.5px_0_rgba(255,255,255,0.65),0_1px_0_rgba(15,23,42,0.58),0_2px_0_rgba(15,23,42,0.34)] dark:[text-shadow:0_-0.5px_0_rgba(255,255,255,0.18),0_1px_0_rgba(0,0,0,0.68),0_2px_0_rgba(0,0,0,0.34)] text-balance transition-colors duration-500">
               {config.ownerName || 'Jeet Patel'}
               <br />
@@ -252,7 +261,7 @@ export const KineticScrollHero: React.FC = () => {
         {/* Pure Text-Only Bottom Scroll Down Cue on 3D Stage */}
         <div
           ref={scrollCueRef}
-          className="absolute bottom-5 sm:bottom-8 inset-x-0 z-20 flex justify-center will-change-[opacity,transform]"
+          className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-8 inset-x-0 z-20 flex justify-center will-change-[opacity,transform]"
         >
           <button
             type="button"
@@ -284,7 +293,7 @@ export const KineticScrollHero: React.FC = () => {
           <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-center">
             <div
               ref={heroContentRef}
-              className="w-full flex flex-col gap-8 sm:gap-10 pt-20 sm:pt-24 will-change-transform"
+              className="w-full flex flex-col gap-6 sm:gap-10 pt-16 sm:pt-24 will-change-transform"
             >
               <div className="w-full max-w-[1400px] mx-auto px-5 sm:px-8 md:px-12 lg:px-16">
                 <div className="max-w-4xl">
@@ -303,7 +312,7 @@ export const KineticScrollHero: React.FC = () => {
                     <div className="font-technical text-[12px] sm:text-[13px] md:text-[14px] text-[#00A8BA] dark:text-[#dfff00] font-bold mb-1.5 tracking-wider">
                       {'{ DATA:ABOUT_ME }'}
                     </div>
-                    <div className="text-[clamp(0.875rem,1.55vw,1.0625rem)] text-[#2F3535] dark:text-[#c6c9ab] leading-relaxed border-l-3 border-[#00C4D8] dark:border-l-2 dark:border-[#dfff00] pl-4 sm:pl-5 py-3 bg-gradient-to-r from-[#dfff00]/26 via-[#00d4e6]/10 to-transparent dark:from-[#333535]/30 dark:via-transparent dark:to-transparent">
+                    <div className="text-[clamp(0.875rem,1.55vw,1.0625rem)] text-[#2F3535] dark:text-[#c6c9ab] leading-relaxed border-l-3 border-[#00A8BA] dark:border-l-2 dark:border-[#00E5FF] pl-4 sm:pl-5 py-3 bg-gradient-to-r from-[#00A8BA]/10 via-[#EAEFF1]/45 to-transparent dark:from-[#00E5FF]/8 dark:via-[#1F252A]/35 dark:to-transparent">
                       {
                         "I'm Jeet Patel, an Integrated M.Sc. IT student in Surat focused on technology, software engineering, and problem-solving. I build practical systems across Full-Stack Web Development, AI/ML, and Cybersecurity while continuously expanding my craft."}
                     </div>

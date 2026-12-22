@@ -130,8 +130,14 @@ export const FloatingBot: React.FC = () => {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
-    const width = 104;
-    const height = 104;
+    let cancelled = false;
+    let cleanupInner: (() => void) | undefined;
+
+    const initTimer = window.setTimeout(() => {
+      if (cancelled) return;
+
+      const width = 104;
+      const height = 104;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 20);
@@ -153,8 +159,11 @@ export const FloatingBot: React.FC = () => {
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: !isSoftwareGl, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
     mount.appendChild(renderer.domElement);
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
@@ -287,12 +296,6 @@ export const FloatingBot: React.FC = () => {
     let lastDrawnY = 999;
     let lastDrawnExpr = '';
     let lastRenderTime = 0;
-    let scrollingUntil = 0;
-
-    const handleScrollPause = () => {
-      scrollingUntil = performance.now() + 220;
-    };
-    window.addEventListener('scroll', handleScrollPause, { passive: true });
 
     const tick = () => {
       if (disposed || document.hidden) return;
@@ -301,7 +304,7 @@ export const FloatingBot: React.FC = () => {
       const elapsedTime = (now - startTime) / 1000;
       lastTime = now;
 
-      // Keep animations smoothly synced without contending with main 3D canvas while scrolling
+      // Keep 3D bot animating continuously even while scrolling
       ringsGroup.rotation.x += delta * 1.6;
       ringsGroup.rotation.y += delta * 2.2;
       droneGroup.position.y = Math.sin(elapsedTime * 2.4) * 0.04;
@@ -317,7 +320,7 @@ export const FloatingBot: React.FC = () => {
         droneGroup.rotation.z = THREE.MathUtils.damp(droneGroup.rotation.z, 0, 10.0, delta);
       }
 
-      if (now >= scrollingUntil && now - lastRenderTime >= 38) {
+      if (!isSoftwareGl || now - lastRenderTime >= 34) {
         lastRenderTime = now;
         const rx = Math.round(eyeOffsetRef.current.x);
         const ry = Math.round(eyeOffsetRef.current.y);
@@ -344,32 +347,38 @@ export const FloatingBot: React.FC = () => {
     document.addEventListener('visibilitychange', handleVisibility);
     tick();
 
+      cleanupInner = () => {
+        disposed = true;
+        document.removeEventListener('visibilitychange', handleVisibility);
+        if (isTimer) clearTimeout(frameId);
+        else cancelAnimationFrame(frameId);
+        renderer.dispose();
+        droneCore.geometry.dispose();
+        (droneCore.material as THREE.Material).dispose();
+        antennaStem.geometry.dispose();
+        (antennaStem.material as THREE.Material).dispose();
+        antennaBead.geometry.dispose();
+        (antennaBead.material as THREE.Material).dispose();
+        earL.geometry.dispose();
+        earR.geometry.dispose();
+        thrusterMat.dispose();
+        eyeMesh.geometry.dispose();
+        (eyeMesh.material as THREE.Material).dispose();
+        ring1.geometry.dispose();
+        ring1Mat.dispose();
+        ring2.geometry.dispose();
+        ring2Mat.dispose();
+        eyeTex.dispose();
+        if (renderer.domElement && mount.contains(renderer.domElement)) {
+          mount.removeChild(renderer.domElement);
+        }
+      };
+    }, 180);
+
     return () => {
-      disposed = true;
-      window.removeEventListener('scroll', handleScrollPause);
-      document.removeEventListener('visibilitychange', handleVisibility);
-      if (isTimer) clearTimeout(frameId);
-      else cancelAnimationFrame(frameId);
-      renderer.dispose();
-      droneCore.geometry.dispose();
-      (droneCore.material as THREE.Material).dispose();
-      antennaStem.geometry.dispose();
-      (antennaStem.material as THREE.Material).dispose();
-      antennaBead.geometry.dispose();
-      (antennaBead.material as THREE.Material).dispose();
-      earL.geometry.dispose();
-      earR.geometry.dispose();
-      thrusterMat.dispose();
-      eyeMesh.geometry.dispose();
-      (eyeMesh.material as THREE.Material).dispose();
-      ring1.geometry.dispose();
-      ring1Mat.dispose();
-      ring2.geometry.dispose();
-      ring2Mat.dispose();
-      eyeTex.dispose();
-      if (renderer.domElement && mount.contains(renderer.domElement)) {
-        mount.removeChild(renderer.domElement);
-      }
+      cancelled = true;
+      clearTimeout(initTimer);
+      cleanupInner?.();
     };
   }, [drawFace]);
 
@@ -460,7 +469,7 @@ export const FloatingBot: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="fixed top-20 sm:top-22 right-3 sm:right-8 z-[45] select-none flex flex-col items-end"
+      className="fixed top-16 sm:top-22 right-2 sm:right-8 z-[45] select-none flex flex-col items-end"
     >
       {/* Simple 3D Interactive Bot Trigger */}
       <button
@@ -469,7 +478,7 @@ export const FloatingBot: React.FC = () => {
         onClick={handleBotClick}
         aria-label={isChatOpen ? 'Close Chat' : 'Open Chat'}
         title={isChatOpen ? 'Close chat' : 'Chat with Fides'}
-        className="relative w-[104px] h-[104px] cursor-pointer flex items-center justify-center transition-transform hover:scale-105 active:scale-95 bg-transparent border-none p-0 focus:outline-none"
+        className="relative w-[76px] h-[76px] sm:w-[96px] sm:h-[96px] md:w-[104px] md:h-[104px] cursor-pointer flex items-center justify-center transition-transform hover:scale-105 active:scale-95 bg-transparent border-none p-0 focus:outline-none"
       >
         <div ref={canvasMountRef} className="w-full h-full pointer-events-none" />
       </button>
@@ -477,7 +486,7 @@ export const FloatingBot: React.FC = () => {
       {/* Clean, Minimal Chat Window (Follows Light / Dark Theme) */}
       {isChatOpen && (
         <div
-          className="mt-2 w-[calc(100vw-1.5rem)] sm:w-[348px] max-h-[min(65vh,450px)] bg-[#F9FBE5] dark:bg-[#101213] border border-[#121414]/20 dark:border-[#dfff00]/35 rounded-sm shadow-[0_20px_50px_rgba(18,20,20,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden select-text transition-colors"
+          className="mt-2 w-[calc(100vw-1rem)] sm:w-[348px] max-h-[min(65dvh,440px)] bg-[#F9FBE5] dark:bg-[#101213] border border-[#121414]/20 dark:border-[#dfff00]/35 rounded-sm shadow-[0_20px_50px_rgba(18,20,20,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden select-text transition-colors"
         >
           {/* Header */}
           <div className="px-3.5 py-2.5 border-b border-[#121414]/12 dark:border-white/10 bg-[#eef1d2] dark:bg-[#151819] flex items-center justify-between shrink-0 gap-2">

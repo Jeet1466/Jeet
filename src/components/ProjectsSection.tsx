@@ -3,7 +3,7 @@ import { useApp } from '../data/store';
 import { ProjectCategory } from '../types';
 import { ExternalLink, Github, Layers, ArrowRight, ArrowLeft, Star } from 'lucide-react';
 import { MatrixBackground } from './MatrixBackground';
-import { GITHUB_LANGUAGE_COLORS } from './AdminPanel';
+import { GITHUB_LANGUAGE_COLORS } from '../utils/languageColors';
 import { clamp, lerp, smootherstep } from '../utils/math';
 
 export const ProjectsSection: React.FC = () => {
@@ -333,15 +333,12 @@ export const ProjectsSection: React.FC = () => {
           card.style.opacity = '1';
           card.style.transform = 'none';
         } else {
-          const scale = 0.93 + 0.07 * focus;
-          const rotateX = clamp(normDist * 7.5, -8, 8);
-          const rotateY = (idx % 2 === 0 ? 1 : -1) * clamp(normDist * 3.2, -4, 4);
-          const translateY = normDist * 16;
-          const translateX = idx % 2 === 0 ? (1 - focus) * -14 : (1 - focus) * 14;
-          const opacity = 0.5 + 0.5 * focus;
+          const scale = 0.96 + 0.04 * focus;
+          const translateY = normDist * 10;
+          const opacity = 0.65 + 0.35 * focus;
 
           card.style.opacity = opacity.toFixed(3);
-          card.style.transform = `perspective(1000px) translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, 0) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+          card.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
         }
 
         const bar = mobileBarRefs.current[idx];
@@ -583,7 +580,7 @@ export const ProjectsSection: React.FC = () => {
       {/* --- CARD FOOTER --- */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-3 mt-4 border-t border-[#C5C9AC] dark:border-white/10">
         <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#116A32] dark:bg-[#dfff00] animate-pulse"></span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#116A32] dark:bg-[#dfff00]"></span>
           <span className="font-technical text-[9px] text-[#4A5252] dark:text-white/60 uppercase">
             COMPLETE PROJECT SPECIFICATION
           </span>
@@ -650,8 +647,8 @@ export const ProjectsSection: React.FC = () => {
               </p>
             </div>
 
-            {/* Responsive Wrapping Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white/80 dark:bg-[#161818] border border-[#C5C9AC] dark:border-white/10 rounded-sm">
+            {/* Horizontal Scrollable Single-Row Filter Tabs */}
+            <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-white/80 dark:bg-[#161818] border border-[#C5C9AC] dark:border-white/10 rounded-sm overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(['ALL', 'Fullstack', 'AI / ML', 'Cybersecurity', 'Systems', 'Infrastructure'] as const).map(cat => (
                 <button
                   key={cat}
@@ -660,7 +657,7 @@ export const ProjectsSection: React.FC = () => {
                     setActiveIndex(0);
                     activeIndexRef.current = 0;
                   }}
-                  className={`font-technical text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                  className={`shrink-0 font-technical text-[10px] sm:text-[11px] px-2.5 py-1.5 rounded-sm uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     filter === cat
                       ? 'bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-bold'
                       : 'text-[#4A5252] hover:text-[#121414] hover:bg-[#F4F5DF] dark:text-[#c6c9ab] dark:hover:text-white dark:hover:bg-[#202222]'

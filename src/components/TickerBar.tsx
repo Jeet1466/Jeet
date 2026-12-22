@@ -77,31 +77,37 @@ export const TickerBar: React.FC = () => {
   }, []);
 
   const items = [
-    `SYS_CORE_TEMP: ${config.coreTemp || '42°C'}`,
-    `CENTRALIZED_DB: CLOUD FIRESTORE ONLINE`,
-    `DATA_NODES: ${config.activeNodes.toLocaleString()} SYNCED`,
-    `LATENCY: ${config.latencyMs}MS`,
-    `UPTIME: ${config.uptime}`,
-    `KERNEL: v5.2.0-KINETIC`,
-    `SYSTEM_STATUS: ${config.systemStatus || 'OPTIMAL'}`
+    `FULL-STACK ENGINEERING`,
+    `AI & MACHINE LEARNING SYSTEMS`,
+    `INTERACTIVE 3D WEB EXPERIENCES`,
+    `CYBERSECURITY & ARCHITECTURE`,
+    `INTEGRATED MSCIT — SURAT, INDIA`,
+    `TYPESCRIPT · REACT · THREE.JS · PYTHON`,
+    `OPEN FOR COLLABORATION & ROLES`
   ];
 
   const fullSequence = [...items, ...items, ...items, ...items];
 
   return (
-    <div className="relative w-full bg-[#dfff00] text-[#121414] py-2 dark:py-1.5 overflow-hidden border-t border-b border-[#121414] dark:border-[#121414]/20 z-20 select-none">
+    <div className="relative w-full bg-[#F2F4EC] text-[#141A1C] dark:bg-[#101417] dark:text-[#E8EFF1] py-3 overflow-hidden border-y border-[#121414]/15 dark:border-white/12 z-20 select-none transition-colors duration-500">
+      {/* Subtle architectural top/bottom accent hairlines */}
+      <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#006B75]/45 dark:via-[#00E5FF]/40 to-transparent pointer-events-none" />
+      <div className="absolute bottom-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#006B75]/30 dark:via-[#00E5FF]/25 to-transparent pointer-events-none" />
       {/* Dynamic scroll-energy light sheen */}
       <div
         ref={sheenRef}
-        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 dark:via-white/45 to-transparent pointer-events-none will-change-transform"
-        style={{ opacity: 0.12 }}
+        className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#008C9E]/16 dark:via-[#00E5FF]/14 to-transparent pointer-events-none will-change-transform"
+        style={{ opacity: 0.14 }}
       />
       <div ref={scrollWrapRef} className="will-change-transform">
-        <div className="animate-marquee flex items-center gap-8 font-technical text-[11px] font-extrabold tracking-widest uppercase">
+        <div className="animate-marquee flex items-center gap-7 sm:gap-9 font-technical text-[11px] sm:text-[11.5px] font-semibold tracking-[0.2em] uppercase">
           {fullSequence.map((item, idx) => (
             <React.Fragment key={idx}>
-              <span>{item}</span>
-              <span className="opacity-40 font-bold">//</span>
+              <span className="whitespace-nowrap">{item}</span>
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rotate-45 bg-[#007C88] dark:bg-[#00E5FF] shrink-0 opacity-85"
+              />
             </React.Fragment>
           ))}
         </div>
@@ -109,3 +115,4 @@ export const TickerBar: React.FC = () => {
     </div>
   );
 };
+

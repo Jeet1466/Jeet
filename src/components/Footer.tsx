@@ -16,6 +16,15 @@ export const Footer: React.FC = () => {
   const legalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!docModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDocModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [docModal]);
+
+  useEffect(() => {
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,10 +50,14 @@ export const Footer: React.FC = () => {
       const rect = footerRef.current.getBoundingClientRect();
       const vh = window.innerHeight || 800;
       const enter = smootherstep(clamp((vh - rect.top) / (vh * 0.6), 0, 1));
-      const rotX = (1 - enter) * 7;
-
+      const isCompact = window.innerWidth < 768;
       contentRef.current.style.opacity = (0.25 + 0.75 * enter).toFixed(3);
-      contentRef.current.style.transform = `perspective(1200px) translate3d(0, ${((1 - enter) * 30).toFixed(2)}px, 0) rotateX(${rotX.toFixed(2)}deg)`;
+      if (isCompact) {
+        contentRef.current.style.transform = `translate3d(0, ${((1 - enter) * 18).toFixed(2)}px, 0)`;
+      } else {
+        const rotX = (1 - enter) * 7;
+        contentRef.current.style.transform = `perspective(1200px) translate3d(0, ${((1 - enter) * 30).toFixed(2)}px, 0) rotateX(${rotX.toFixed(2)}deg)`;
+      }
 
       if (topLineRef.current) {
         topLineRef.current.style.transform = `scaleX(${Math.max(0.08, enter).toFixed(3)})`;
@@ -84,11 +97,11 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer ref={footerRef} className="bg-[#F4F5DF] dark:bg-[#0d0f0f] border-t border-[#C5C9AC] dark:border-white/10 relative z-10 pt-16 pb-12 overflow-hidden transition-colors duration-200">
+    <footer ref={footerRef} className="bg-[#F4F5DF] dark:bg-[#0d0f0f] border-t border-[#C5C9AC] dark:border-white/10 relative z-10 pt-12 sm:pt-16 pb-10 sm:pb-12 overflow-hidden transition-colors duration-200">
       {/* Scroll-driven top border trace */}
       <div
         ref={topLineRef}
-        className="absolute top-0 left-0 right-0 h-[3px] dark:h-[2px] bg-gradient-to-r from-[#dfff00] via-[#00b8c9] dark:via-[#00f0ff] to-[#dfff00] origin-left z-20 will-change-transform"
+        className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#006B75] via-[#00A8BA] to-[#121414] dark:from-[#00E5FF] dark:via-[#38BDF8] dark:to-[#00E5FF] origin-left z-20 will-change-transform"
         style={{ transform: 'scaleX(0.1)' }}
       />
 
@@ -96,14 +109,14 @@ export const Footer: React.FC = () => {
       <MatrixBackground glowOpacity="subtle" />
 
       <div ref={contentRef} className="max-w-[1440px] mx-auto px-4 sm:px-8 md:px-16 relative z-10 transform-gpu will-change-transform">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 border-b border-[#C5C9AC] dark:border-white/10 pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 sm:gap-12 mb-10 sm:mb-12 border-b border-[#C5C9AC] dark:border-white/10 pb-10 sm:pb-12">
           {/* Brand Info */}
           <div ref={brandRef} className="md:col-span-2 will-change-transform">
             <div className="font-display text-[26px] text-[#121414] dark:text-[#dfff00] tracking-tighter uppercase font-bold mb-4">
               Jeet Patel <span className="text-[#4A5252] dark:text-white/40 text-[16px] font-technical tracking-normal lowercase">// jeetpatel</span>
             </div>
             <p className="text-[14px] text-[#4A5252] dark:text-[#c6c9ab] max-w-md mb-6 leading-relaxed">
-              Portfolio of Jeet Patel (Jeet / jeetpatel) — building high-performance interfaces and architecting scalable Full-Stack, AI/ML, and Cybersecurity systems.
+              Portfolio of Jeet Patel — building high-performance interfaces and architecting scalable Full-Stack, AI/ML, and Cybersecurity systems.
             </p>
           </div>
 
@@ -232,19 +245,28 @@ export const Footer: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Protocol Dialog */}
+      {/* Quick Protocol Dialog (Theme-Responsive) */}
       {docModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
-          <div className="glass-panel p-6 max-w-md w-full rounded-md border border-[#dfff00]/40 bg-[#121414]">
-            <h5 className="font-technical text-[12px] text-[#dfff00] font-bold mb-3 uppercase">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#121414]/60 dark:bg-black/80 transition-colors duration-200"
+          onClick={() => setDocModal(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="p-6 max-w-md w-full max-h-[85vh] overflow-y-auto rounded-md border border-[#121414]/15 bg-[#FAFAF2] text-[#121414] shadow-2xl dark:border-[#00E5FF]/35 dark:bg-[#121518] dark:text-white transition-colors duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <h5 className="font-technical text-[12px] text-[#006B75] dark:text-[#00E5FF] font-bold mb-3 uppercase tracking-widest">
               [ PROTOCOL_SPECIFICATION ]
             </h5>
-            <p className="text-[13px] text-white/90 mb-5 leading-relaxed font-mono whitespace-pre-line">
+            <p className="text-[13px] text-[#2B3133] dark:text-white/90 mb-6 leading-relaxed font-mono whitespace-pre-line">
               {docModal}
             </p>
             <button
+              type="button"
               onClick={() => setDocModal(null)}
-              className="w-full bg-[#dfff00] text-[#121414] font-technical text-[11px] font-bold py-2 rounded-sm"
+              className="w-full bg-[#121414] text-[#FAFAF2] hover:bg-[#006B75] dark:bg-[#00E5FF] dark:text-[#0E1214] dark:hover:bg-[#3CEBFF] font-technical text-[11px] font-bold uppercase tracking-widest py-2.5 rounded-sm transition-colors cursor-pointer"
             >
               Acknowledge
             </button>

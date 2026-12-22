@@ -96,6 +96,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
       smoothedVel += (instVel - smoothedVel) * (1 - Math.exp(-11 * Math.max(dt, 0.008)));
 
       const vh = window.innerHeight || 800;
+      const isCompact = window.innerWidth < 768;
 
       // 1. Section Header Scroll Reveal + Parallax
       if (sectionRef.current && headerRef.current) {
@@ -107,7 +108,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
           headerRef.current.style.transform = 'none';
         } else {
           headerRef.current.style.opacity = String(0.2 + 0.8 * headerProgress);
-          headerRef.current.style.transform = `translate3d(0, ${((1 - headerProgress) * 40).toFixed(2)}px, 0)`;
+          headerRef.current.style.transform = `translate3d(0, ${((1 - headerProgress) * (isCompact ? 20 : 40)).toFixed(2)}px, 0)`;
         }
 
         // 2. Vertical Scroll Progress Rail Fill
@@ -118,7 +119,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
         }
       }
 
-      // 3. Dynamic 3D Perspective Scrubbing, Sweeping Sheen & Staggered Inner Depth
+      // 3. Dynamic 3D Perspective Scrubbing (Desktop/Tablet) or Lightweight Fade+Lift (Mobile)
       const targetCenter = vh * 0.48;
       let bestId = activeFieldRef.current;
       let bestScore = -1;
@@ -139,6 +140,11 @@ export const ExpertiseFieldsSection: React.FC = () => {
         if (prefersReducedMotion) {
           card.style.opacity = '1';
           card.style.transform = 'none';
+        } else if (isCompact) {
+          const opacity = 0.72 + 0.28 * focus;
+          const translateY = normDist * 10;
+          card.style.opacity = opacity.toFixed(3);
+          card.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0)`;
         } else {
           const scale = 0.955 + 0.045 * focus;
           const rotateX = clamp(normDist * 4.0, -4.5, 4.5);
@@ -158,19 +164,23 @@ export const ExpertiseFieldsSection: React.FC = () => {
 
         const spot = spotRefs.current[idx];
         if (spot && !prefersReducedMotion) {
-          spot.style.opacity = (focus * 0.95).toFixed(3);
-          spot.style.transform = `translate3d(${(normDist * 160).toFixed(1)}px, ${(normDist * -42).toFixed(1)}px, 0) scale(${(0.9 + focus * 0.25).toFixed(3)})`;
+          if (isCompact) {
+            spot.style.opacity = (focus * 0.65).toFixed(3);
+          } else {
+            spot.style.opacity = (focus * 0.95).toFixed(3);
+            spot.style.transform = `translate3d(${(normDist * 160).toFixed(1)}px, ${(normDist * -42).toFixed(1)}px, 0) scale(${(0.9 + focus * 0.25).toFixed(3)})`;
+          }
         }
 
         const sheen = sheenRefs.current[idx];
-        if (sheen && !prefersReducedMotion) {
+        if (sheen && !prefersReducedMotion && !isCompact) {
           const sweepX = -110 + (1 - normDist) * 140;
           sheen.style.opacity = (focus * 0.35).toFixed(3);
           sheen.style.transform = `translate3d(${sweepX.toFixed(1)}%, 0, 0) skewX(-20deg)`;
         }
 
-        // Staggered inner depth parallax layers
-        if (!prefersReducedMotion) {
+        // Staggered inner depth parallax layers (desktop/tablet only)
+        if (!prefersReducedMotion && !isCompact) {
           const tagEl = tagRefs.current[idx];
           if (tagEl) {
             tagEl.style.transform = `translate3d(${((1 - focus) * -16).toFixed(2)}px, ${(normDist * -7).toFixed(2)}px, 0)`;
@@ -187,6 +197,11 @@ export const ExpertiseFieldsSection: React.FC = () => {
           if (descEl) {
             descEl.style.transform = `translate3d(0, ${(normDist * 8).toFixed(2)}px, 0)`;
           }
+        } else if (isCompact) {
+          if (tagRefs.current[idx]) tagRefs.current[idx]!.style.transform = 'none';
+          if (titleRefs.current[idx]) titleRefs.current[idx]!.style.transform = 'none';
+          if (subtitleRefs.current[idx]) subtitleRefs.current[idx]!.style.transform = 'none';
+          if (descRefs.current[idx]) descRefs.current[idx]!.style.transform = 'none';
         }
       });
 
@@ -260,7 +275,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
     <section
       ref={sectionRef}
       id="section-domains"
-      className="py-24 sm:py-32 px-4 sm:px-8 md:px-16 relative overflow-x-clip bg-[#F9FBE5] dark:bg-[#0a0c0c] border-t border-b border-[#C5C9AC] dark:border-white/5 transition-colors duration-200"
+      className="py-16 sm:py-32 px-4 sm:px-8 md:px-16 relative overflow-x-clip bg-[#F9FBE5] dark:bg-[#0a0c0c] border-t border-b border-[#C5C9AC] dark:border-white/5 transition-colors duration-200"
     >
       {/* Matrix Background with Scroll Parallax */}
       <MatrixBackground glowOpacity="subtle" />
@@ -313,7 +328,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
           </div>
 
           {/* Cards Stack */}
-          <div className="flex-1 flex flex-col gap-12 sm:gap-16">
+          <div className="flex-1 flex flex-col gap-8 sm:gap-16">
             {FIELDS.map((field, index) => {
               const isActive = activeFieldId === field.id;
 
@@ -333,7 +348,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
                     ref={el => {
                       tiltRefs.current[index] = el;
                     }}
-                    className={`relative rounded-md p-6 sm:p-10 md:p-12 glass-panel border overflow-hidden transform-gpu will-change-transform transition-[border-color,background-color,box-shadow,transform] duration-300 ease-out ${
+                    className={`relative rounded-md p-5 sm:p-10 md:p-12 glass-panel border overflow-hidden transform-gpu will-change-transform transition-[border-color,background-color,box-shadow,transform] duration-300 ease-out ${
                       isActive
                         ? 'border-[#121414] bg-white/95 ring-2 ring-[#dfff00]/80 shadow-[0_20px_50px_rgba(18,20,20,0.1)] dark:border-[#dfff00] dark:bg-[#141616]/95 dark:ring-1 dark:ring-[#dfff00]/40 dark:shadow-[0_20px_50px_rgba(0,0,0,0.55)]'
                         : 'border-[#C5C9AC] bg-white/80 hover:border-[#00C4D8]/60 dark:border-white/10 dark:bg-[#101212]/75 dark:hover:border-white/25'
@@ -401,7 +416,7 @@ export const ExpertiseFieldsSection: React.FC = () => {
                       ref={el => {
                         titleRefs.current[index] = el;
                       }}
-                      className="relative z-10 font-display text-[26px] sm:text-[40px] md:text-[46px] font-black text-[#121414] dark:text-white uppercase tracking-tight leading-tight mb-2 will-change-transform"
+                      className="relative z-10 font-display text-[22px] sm:text-[40px] md:text-[46px] font-black text-[#121414] dark:text-white uppercase tracking-tight leading-tight mb-2 will-change-transform"
                     >
                       {field.name}
                     </h3>
