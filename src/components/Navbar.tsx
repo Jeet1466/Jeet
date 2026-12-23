@@ -78,7 +78,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className="border border-[#121414]/30 bg-[#F9FBE5]/95 text-[#121414] hover:bg-[#dfff00] hover:border-[#121414] dark:border-[#dfff00]/50 dark:bg-[#121414]/70 dark:text-[#dfff00] dark:hover:bg-[#dfff00]/15 p-2 sm:p-2.5 rounded-sm active:scale-95 transition-all cursor-pointer shadow-xs dark:shadow-none"
+            className="border border-[#121414]/35 bg-[#F9FBE5]/95 text-[#121414] hover:bg-[#121414] hover:text-[#dfff00] hover:border-[#121414] dark:border-[#dfff00]/50 dark:bg-[#121414]/80 dark:text-[#dfff00] dark:hover:bg-[#dfff00] dark:hover:text-[#121414] dark:hover:border-[#dfff00] p-2 sm:p-2.5 rounded-sm active:scale-95 transition-all cursor-pointer shadow-xs dark:shadow-none"
             title={theme === 'dark' ? 'Switch to Light Mode (Morning)' : 'Switch to Dark Mode (Night)'}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
@@ -88,7 +88,7 @@ export const Navbar: React.FC = () => {
           {/* Contact button */}
           <button
             onClick={() => setIsContactOpen(true)}
-            className="bg-[#dfff00] text-[#121414] border border-[#121414] dark:border-transparent font-technical text-[10.5px] sm:text-[12px] py-2 sm:py-2.5 px-2.5 sm:px-5 rounded-sm uppercase tracking-wider sm:tracking-widest font-bold hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+            className="bg-[#dfff00] text-[#121414] border border-[#121414] hover:bg-[#121414] hover:text-[#dfff00] dark:border-[#dfff00] dark:hover:bg-[#ecff66] dark:hover:text-[#121414] dark:hover:border-[#ecff66] font-technical text-[10.5px] sm:text-[12px] py-2 sm:py-2.5 px-2.5 sm:px-5 rounded-sm uppercase tracking-wider sm:tracking-widest font-bold active:scale-95 transition-all cursor-pointer"
           >
             Contact
           </button>
@@ -96,7 +96,7 @@ export const Navbar: React.FC = () => {
           {/* Menu button */}
           <button
             onClick={() => setIsMenuOpen(true)}
-            className="border border-[#121414]/40 bg-[#F9FBE5]/95 text-[#121414] hover:bg-[#121414] hover:text-[#dfff00] hover:border-[#121414] dark:bg-transparent dark:border-[#dfff00]/70 dark:text-[#dfff00] dark:hover:bg-[#dfff00]/10 font-technical text-[11px] sm:text-[12px] py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-sm uppercase tracking-widest font-semibold flex items-center gap-2 active:scale-95 transition-all cursor-pointer shadow-xs dark:shadow-none"
+            className="border border-[#121414]/40 bg-[#F9FBE5]/95 text-[#121414] hover:bg-[#121414] hover:text-[#dfff00] hover:border-[#121414] dark:bg-[#121414]/70 dark:border-[#dfff00]/65 dark:text-[#dfff00] dark:hover:bg-[#dfff00] dark:hover:text-[#121414] dark:hover:border-[#dfff00] font-technical text-[11px] sm:text-[12px] py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-sm uppercase tracking-widest font-semibold flex items-center gap-2 active:scale-95 transition-all cursor-pointer shadow-xs dark:shadow-none"
             title="Open Navigation Menu"
             aria-label="Open Navigation Matrix"
           >
@@ -111,16 +111,16 @@ export const Navbar: React.FC = () => {
       {/* ======================================================== */}
       {isMenuOpen && (
         <div
-          className="fixed inset-0 z-50 h-[100dvh] w-full bg-[#F7F8EF]/[0.99] text-[#121414] dark:bg-[#0B0E10]/[0.99] dark:text-[#E8EEF0] overflow-y-auto flex flex-col justify-between px-5 py-5 sm:px-10 sm:py-8 md:px-16 md:py-12 transition-colors duration-200"
+          className="fixed inset-0 z-50 h-[100dvh] w-full bg-[#F9FBE5]/[0.99] text-[#121414] dark:bg-[#121414]/[0.99] dark:text-[#e2e2e2] overflow-y-auto flex flex-col justify-between px-5 py-5 sm:px-10 sm:py-8 md:px-16 md:py-12 transition-colors duration-200"
           role="dialog"
           aria-modal="true"
           aria-label="Navigation Menu"
         >
           {/* Top Header of Nav Overlay */}
-          <div className="flex justify-between items-center border-b border-[#121414]/12 dark:border-white/10 pb-4 sm:pb-5 gap-3 shrink-0">
+          <div className="flex justify-between items-center border-b border-[#C5C9AC] dark:border-white/10 pb-4 sm:pb-5 gap-3 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-2 h-2 rotate-45 bg-[#006B75] dark:bg-[#00E5FF] shrink-0" />
-              <span className="font-technical text-[10px] sm:text-[12px] text-[#006B75] dark:text-[#00E5FF] uppercase tracking-[0.18em] font-bold truncate">
+              <span className="w-2 h-2 rotate-45 bg-[#121414] dark:bg-[#dfff00] shrink-0" />
+              <span className="font-technical text-[10px] sm:text-[12px] text-[#121414] dark:text-[#dfff00] uppercase tracking-[0.18em] font-bold truncate">
                 Navigation // Portfolio
               </span>
             </div>
@@ -128,7 +128,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsMenuOpen(false)}
-              className="px-3 py-2 rounded-sm bg-[#121414]/5 hover:bg-[#121414] text-[#121414] hover:text-[#F7F8EF] border border-[#121414]/20 dark:bg-white/5 dark:hover:bg-[#00E5FF] dark:text-[#E8EEF0] dark:hover:text-[#0B0E10] dark:border-white/15 dark:hover:border-[#00E5FF] transition-all flex items-center gap-1.5 sm:gap-2 font-technical text-[10px] sm:text-[11px] uppercase tracking-widest font-bold cursor-pointer shrink-0 min-h-[40px]"
+              className="px-3 py-2 rounded-sm bg-[#F4F5DF] hover:bg-[#121414] text-[#121414] hover:text-[#dfff00] border border-[#121414]/35 hover:border-[#121414] dark:bg-[#1a1c1c] dark:hover:bg-[#dfff00] dark:text-[#e2e2e2] dark:hover:text-[#121414] dark:border-white/15 dark:hover:border-[#dfff00] transition-all flex items-center gap-1.5 sm:gap-2 font-technical text-[10px] sm:text-[11px] uppercase tracking-widest font-bold cursor-pointer shrink-0 min-h-[40px] active:scale-95"
             >
               <span className="hidden sm:inline">CLOSE [ESC]</span>
               <span className="sm:hidden">CLOSE</span>
@@ -149,17 +149,17 @@ export const Navbar: React.FC = () => {
                   <button
                     type="button"
                     onClick={item.action}
-                    className="group flex items-center justify-between w-full text-left py-2.5 sm:py-3 border-b border-[#121414]/10 dark:border-white/8 hover:border-[#006B75]/50 dark:hover:border-[#00E5FF]/50 transition-colors cursor-pointer min-h-[52px] gap-3"
+                    className="group flex items-center justify-between w-full text-left py-2.5 sm:py-3 border-b border-[#C5C9AC] dark:border-white/10 hover:border-[#121414] dark:hover:border-[#dfff00]/60 transition-colors cursor-pointer min-h-[52px] gap-3"
                   >
                     <div className="flex items-baseline gap-3 sm:gap-6 min-w-0">
-                      <span className="font-technical text-[11px] sm:text-[14px] text-[#006B75]/80 dark:text-[#00E5FF]/75 group-hover:text-[#006B75] dark:group-hover:text-[#00E5FF] font-mono shrink-0">
+                      <span className="font-technical text-[11px] sm:text-[14px] text-[#00A8BA] dark:text-[#dfff00]/75 group-hover:text-[#121414] dark:group-hover:text-[#dfff00] font-mono shrink-0">
                         {item.num} //
                       </span>
-                      <span className="font-display text-[clamp(1.45rem,5.2vw,3.75rem)] leading-tight text-[#121414] dark:text-white uppercase font-black tracking-tight group-hover:text-[#006B75] dark:group-hover:text-[#00E5FF] sm:group-hover:translate-x-2.5 transition-all duration-200 truncate">
+                      <span className="font-display text-[clamp(1.45rem,5.2vw,3.75rem)] leading-tight text-[#121414] dark:text-white uppercase font-black tracking-tight group-hover:text-[#006B75] dark:group-hover:text-[#dfff00] sm:group-hover:translate-x-2.5 transition-all duration-200 truncate">
                         {item.label}
                       </span>
                     </div>
-                    <ArrowUpRight className="w-5 h-5 sm:w-6 sm:h-6 text-[#121414]/35 dark:text-white/30 group-hover:text-[#006B75] dark:group-hover:text-[#00E5FF] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all shrink-0" />
+                    <ArrowUpRight className="w-5 h-5 sm:w-6 sm:h-6 text-[#121414]/35 dark:text-white/30 group-hover:text-[#006B75] dark:group-hover:text-[#dfff00] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all shrink-0" />
                   </button>
                 </li>
               ))}
@@ -167,9 +167,9 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Bottom Footer Information */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 pt-4 sm:pt-5 border-t border-[#121414]/12 dark:border-white/10 font-technical text-[10.5px] sm:text-[12px] text-[#4A5252] dark:text-[#9CA8AE] shrink-0">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 pt-4 sm:pt-5 border-t border-[#C5C9AC] dark:border-white/10 font-technical text-[10.5px] sm:text-[12px] text-[#4A5252] dark:text-[#c6c9ab] shrink-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="text-[#006B75] dark:text-[#00E5FF] font-bold">PORTFOLIO:</span>
+              <span className="text-[#006B75] dark:text-[#dfff00] font-bold">PORTFOLIO:</span>
               <span className="text-[#121414] dark:text-white uppercase font-semibold">{config.ownerName || 'JEET PATEL'}</span>
               <span className="opacity-65 hidden sm:inline">// MSCIT STUDENT & DEVELOPER</span>
             </div>
@@ -178,7 +178,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="text-[#121414]/80 hover:text-[#006B75] dark:text-white/75 dark:hover:text-[#00E5FF] uppercase font-bold flex items-center gap-1.5 transition-colors cursor-pointer py-1"
+                className="text-[#121414]/80 hover:text-[#006B75] dark:text-[#c6c9ab] dark:hover:text-[#dfff00] uppercase font-bold flex items-center gap-1.5 transition-colors cursor-pointer py-1"
               >
                 {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                 <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
@@ -189,7 +189,7 @@ export const Navbar: React.FC = () => {
                   setIsMenuOpen(false);
                   setIsContactOpen(true);
                 }}
-                className="text-[#006B75] dark:text-[#00E5FF] hover:underline uppercase font-bold cursor-pointer py-1"
+                className="text-[#121414] hover:text-[#006B75] dark:text-[#dfff00] dark:hover:text-[#ecff66] hover:underline uppercase font-bold cursor-pointer py-1"
               >
                 Contact →
               </button>

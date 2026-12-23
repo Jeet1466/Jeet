@@ -65,12 +65,12 @@ function computeResponsiveCamera(aspect: number) {
   const portraitT = Math.min(1, Math.max(0, (1.05 - safeAspect) / 0.6));
 
   return {
-    baseFov: 49.5 + portraitT * 14.5,
-    startPosX: 1.44 - portraitT * 0.99,
-    startPosY: 1.66 + portraitT * 0.08,
-    startPosZ: 3.36 + portraitT * 0.02,
-    startLookX: -0.17 + portraitT * 0.17,
-    startLookY: 0.99 + portraitT * 0.06,
+    baseFov: 45 + portraitT * 13,
+    startPosX: 1.38 - portraitT * 0.58,
+    startPosY: 1.56 + portraitT * 0.02,
+    startPosZ: 2.98 + portraitT * 0.12,
+    startLookX: -0.16 + portraitT * 0.06,
+    startLookY: 1.26 - portraitT * 0.11,
     screenPosZ: -0.10 + portraitT * 0.14
   };
 }
@@ -460,6 +460,8 @@ export const KineticDesktop3D: React.FC<KineticDesktop3DProps> = React.memo(({
     controls.target.copy(_camStartLook);
     const allowInlineOrbit = true;
     controls.enabled = allowInlineOrbit;
+    controls.enableRotate = true;
+    controls.enablePan = true;
     renderer.domElement.style.touchAction = 'none';
     controlsRef.current = controls;
 

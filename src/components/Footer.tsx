@@ -101,7 +101,7 @@ export const Footer: React.FC = () => {
       {/* Scroll-driven top border trace */}
       <div
         ref={topLineRef}
-        className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#006B75] via-[#00A8BA] to-[#121414] dark:from-[#00E5FF] dark:via-[#38BDF8] dark:to-[#00E5FF] origin-left z-20 will-change-transform"
+        className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#dfff00] via-[#00A8BA] to-[#dfff00] origin-left z-20 will-change-transform"
         style={{ transform: 'scaleX(0.1)' }}
       />
 
@@ -254,19 +254,19 @@ export const Footer: React.FC = () => {
           aria-modal="true"
         >
           <div
-            className="p-6 max-w-md w-full max-h-[85vh] overflow-y-auto rounded-md border border-[#121414]/15 bg-[#FAFAF2] text-[#121414] shadow-2xl dark:border-[#00E5FF]/35 dark:bg-[#121518] dark:text-white transition-colors duration-200"
+            className="p-6 max-w-md w-full max-h-[85vh] overflow-y-auto rounded-md border border-[#C5C9AC] bg-[#F9FBE5] text-[#121414] shadow-2xl dark:border-[#dfff00]/40 dark:bg-[#121414] dark:text-white transition-colors duration-200"
             onClick={e => e.stopPropagation()}
           >
-            <h5 className="font-technical text-[12px] text-[#006B75] dark:text-[#00E5FF] font-bold mb-3 uppercase tracking-widest">
+            <h5 className="font-technical text-[12px] text-[#006B75] dark:text-[#dfff00] font-bold mb-3 uppercase tracking-widest">
               [ PROTOCOL_SPECIFICATION ]
             </h5>
-            <p className="text-[13px] text-[#2B3133] dark:text-white/90 mb-6 leading-relaxed font-mono whitespace-pre-line">
+            <p className="text-[13px] text-[#353C3C] dark:text-[#c6c9ab] mb-6 leading-relaxed font-mono whitespace-pre-line">
               {docModal}
             </p>
             <button
               type="button"
               onClick={() => setDocModal(null)}
-              className="w-full bg-[#121414] text-[#FAFAF2] hover:bg-[#006B75] dark:bg-[#00E5FF] dark:text-[#0E1214] dark:hover:bg-[#3CEBFF] font-technical text-[11px] font-bold uppercase tracking-widest py-2.5 rounded-sm transition-colors cursor-pointer"
+              className="w-full bg-[#dfff00] text-[#121414] border border-[#121414] hover:bg-[#121414] hover:text-[#dfff00] dark:border-[#dfff00] dark:hover:bg-[#ecff66] dark:hover:text-[#121414] dark:hover:border-[#ecff66] font-technical text-[11px] font-bold uppercase tracking-widest py-2.5 rounded-sm transition-all active:scale-95 cursor-pointer"
             >
               Acknowledge
             </button>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useApp } from '../data/store';
 import { KineticDesktop3D } from './KineticDesktop3D';
-import { TickerBar } from './TickerBar';
+import { ArrowRight, ArrowDown, ArrowUpLeft } from 'lucide-react';
 import { calculateScrollProgress, clamp, smoothDampWithSpeedLimit, smootherstep } from '../utils/math';
 
 // Smooth, generous scroll timeline so nothing flashes past too fast:
@@ -13,7 +13,7 @@ const DIVE_PHASE_END = 0.42;
 const HERO_STOP_RATIO = 0.58;
 
 export const KineticScrollHero: React.FC = () => {
-  const { config } = useApp();
+  const { config, setIsContactOpen } = useApp();
   const heroTrackRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const scrollCueRef = useRef<HTMLDivElement>(null);
@@ -179,6 +179,11 @@ export const KineticScrollHero: React.FC = () => {
     window.scrollTo({ top: targetY, behavior: 'smooth' });
   }, []);
 
+  const scrollToSection = useCallback((id: string) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
   // Touch & Keyboard handlers (advance from 3D stage directly onto the Hero screen)
   useEffect(() => {
     let touchStartY = 0;
@@ -274,70 +279,149 @@ export const KineticScrollHero: React.FC = () => {
         </div>
 
         {/* ======================================================== */}
-        {/* 2. DEDICATED HERO SCREEN (REF-DRIVEN 60FPS TRANSITIONS) */}
+        {/* 2. DEDICATED EDITORIAL HERO SCREEN (NO MARQUEE BAR)      */}
         {/* ======================================================== */}
         <div
           ref={heroOverlayRef}
           id="hero"
           aria-hidden={!isInsideScreen}
           style={{ opacity: 0 }}
-          className="absolute inset-0 z-30 pointer-events-none overflow-hidden flex flex-col transition-colors duration-500 bg-[#F9FBE5] dark:bg-[#121414] bg-[radial-gradient(circle_at_50%_20%,rgba(223,255,0,0.14)_0%,transparent_58%)] dark:bg-[radial-gradient(circle_at_50%_20%,rgba(223,255,0,0.05)_0%,transparent_60%)] will-change-[opacity]"
+          className={`absolute inset-0 z-30 overflow-hidden flex flex-col transition-colors duration-500 bg-[#F9FBE5] dark:bg-[#121414] bg-[radial-gradient(circle_at_50%_18%,rgba(223,255,0,0.12)_0%,transparent_58%)] dark:bg-[radial-gradient(circle_at_50%_18%,rgba(223,255,0,0.05)_0%,transparent_60%)] will-change-[opacity] ${
+            isInsideScreen ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
         >
-          {/* Crisp subtle architectural grid in light mode */}
+          {/* Subtle architectural hairline grid matching site canvas */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-grid opacity-55 dark:hidden pointer-events-none"
+            className="absolute inset-0 bg-grid opacity-50 dark:opacity-15 pointer-events-none"
           />
 
-          {/* Monitor Screen Core: Bio + Integrated TickerBar move smoothly together as one Hero unit */}
-          <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-center">
+          {/* Main Responsive 2-Column Editorial Hero Layout */}
+          <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between pt-18 sm:pt-24 pb-4 sm:pb-8">
             <div
               ref={heroContentRef}
-              className="w-full flex flex-col gap-6 sm:gap-10 pt-16 sm:pt-24 will-change-transform"
+              className="w-full max-w-[1400px] mx-auto my-auto px-5 sm:px-8 md:px-12 lg:px-16 will-change-transform"
             >
-              <div className="w-full max-w-[1400px] mx-auto px-5 sm:px-8 md:px-12 lg:px-16">
-                <div className="max-w-4xl">
-                  {/* Primary Name & Typewriter */}
-                  <h2 className="font-display text-[clamp(2.15rem,6.6vw,5rem)] text-[#121414] dark:text-white uppercase leading-[0.94] tracking-tighter mb-5 sm:mb-6 font-black text-balance">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-center">
+                {/* Left Column: Primary Identity, Lead Copy & Working Actions */}
+                <div className="lg:col-span-7 flex flex-col items-start min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-[13px] font-technical tracking-[0.06em] uppercase text-[#4A5252] dark:text-[#c6c9ab]/75 mb-2.5 sm:mb-4">
+                    <span>Surat, India</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Integrated M.Sc. IT</span>
+                    <span aria-hidden="true" className="hidden sm:inline">·</span>
+                    <span className="hidden sm:inline">Software Engineering</span>
+                  </div>
+
+                  <h2 className="font-display text-[clamp(2rem,8.5vw,5.25rem)] text-[#121414] dark:text-white uppercase leading-[0.94] tracking-tight font-black mb-3 sm:mb-5 text-balance">
                     {config.ownerName || 'Jeet Patel'}
                     <br />
-                    <span className="text-[#00A8BA] dark:text-[#dfff00] inline-block text-[clamp(1.6rem,5vw,4rem)] min-h-[1.18em]">
+                    <span className="text-[#00A8BA] dark:text-[#dfff00] inline-block text-[clamp(1.35rem,5.4vw,3.8rem)] min-h-[1.15em] font-bold">
                       {currentText}
                       <span className="typewriter-cursor"></span>
                     </span>
                   </h2>
 
-                  {/* Data Document Bio */}
-                  <div className="mb-6 sm:mb-7 max-w-3xl">
-                    <div className="font-technical text-[12px] sm:text-[13px] md:text-[14px] text-[#00A8BA] dark:text-[#dfff00] font-bold mb-1.5 tracking-wider">
-                      {'{ DATA:ABOUT_ME }'}
-                    </div>
-                    <div className="text-[clamp(0.875rem,1.55vw,1.0625rem)] text-[#2F3535] dark:text-[#c6c9ab] leading-relaxed border-l-3 border-[#00A8BA] dark:border-l-2 dark:border-[#00E5FF] pl-4 sm:pl-5 py-3 bg-gradient-to-r from-[#00A8BA]/10 via-[#EAEFF1]/45 to-transparent dark:from-[#00E5FF]/8 dark:via-[#1F252A]/35 dark:to-transparent">
-                      {
-                        "I'm Jeet Patel, an Integrated M.Sc. IT student in Surat focused on technology, software engineering, and problem-solving. I build practical systems across Full-Stack Web Development, AI/ML, and Cybersecurity while continuously expanding my craft."}
-                    </div>
-                  </div>
+                  <p className="text-[13.5px] sm:text-[15.5px] lg:text-[17px] text-[#353C3C] dark:text-[#c6c9ab] leading-relaxed max-w-xl mb-4 sm:mb-7">
+                    I design and build reliable software across full-stack web engineering, applied AI and machine learning, and cybersecurity—combining clean systems architecture with thoughtful interactive interfaces.
+                  </p>
 
-                  <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-technical text-[#00A8BA] dark:text-[#dfff00]/70 uppercase tracking-[0.2em] font-bold">
-                    <span>Scroll Down For Engineering Disciplines</span>
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('section-work')}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-sm bg-[#dfff00] text-[#121414] border border-[#121414] hover:bg-[#121414] hover:text-[#dfff00] dark:border-[#dfff00] dark:hover:bg-[#ecff66] dark:hover:text-[#121414] dark:hover:border-[#ecff66] text-[12px] sm:text-[13px] font-technical uppercase tracking-wider font-bold transition-all active:scale-95 cursor-pointer whitespace-nowrap min-h-[40px]"
+                    >
+                      <span>View Projects</span>
+                      <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsContactOpen(true)}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-sm bg-[#F9FBE5]/90 border border-[#121414]/40 text-[#121414] hover:bg-[#121414] hover:text-[#dfff00] hover:border-[#121414] dark:bg-transparent dark:border-[#dfff00]/70 dark:text-[#dfff00] dark:hover:bg-[#dfff00] dark:hover:text-[#121414] dark:hover:border-[#dfff00] text-[12px] sm:text-[13px] font-technical uppercase tracking-wider font-semibold transition-all active:scale-95 cursor-pointer whitespace-nowrap min-h-[40px]"
+                    >
+                      <span>Get in Touch</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={returnTo3D}
+                      className="inline-flex items-center gap-1.5 px-1.5 py-2 text-[11.5px] sm:text-[12.5px] font-technical uppercase tracking-wider font-medium text-[#4A5252] hover:text-[#006B75] dark:text-[#c6c9ab]/80 dark:hover:text-[#dfff00] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <ArrowUpLeft className="w-3.5 h-3.5 shrink-0" />
+                      <span>3D Rig</span>
+                    </button>
                   </div>
                 </div>
-              </div>
 
-              {/* Integrated Hero Telemetric Marquee — moves organically with the Hero screen instead of sticking to viewport bottom */}
-              <div className={`w-full shrink-0 ${isInsideScreen ? 'pointer-events-auto' : 'pointer-events-none'}`}>
-                <TickerBar />
+                {/* Right Column: Compact 2x2 Grid on Phone/Tablet, Stacked Hairline Column on Desktop */}
+                <aside className="lg:col-span-5 lg:border-l lg:border-[#C5C9AC] dark:lg:border-white/10 lg:pl-10 min-w-0">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-3 sm:py-4 border-y border-[#C5C9AC] dark:border-white/10 lg:grid-cols-1 lg:gap-0 lg:py-0 lg:divide-y lg:divide-[#C5C9AC] dark:lg:divide-white/10">
+                    <div className="lg:py-4 xl:py-5 flex flex-col gap-0.5 sm:gap-1">
+                      <span className="text-[10.5px] sm:text-[12px] font-technical uppercase tracking-wider text-[#4A5252] dark:text-white/50">
+                        Focus areas
+                      </span>
+                      <span className="text-[12.5px] sm:text-[14px] lg:text-[15px] font-semibold text-[#121414] dark:text-white leading-snug">
+                        Full-Stack · AI/ML · Security
+                      </span>
+                    </div>
+
+                    <div className="lg:py-4 xl:py-5 flex flex-col gap-0.5 sm:gap-1">
+                      <span className="text-[10.5px] sm:text-[12px] font-technical uppercase tracking-wider text-[#4A5252] dark:text-white/50">
+                        Core stack
+                      </span>
+                      <span className="text-[12.5px] sm:text-[14px] lg:text-[15px] font-semibold text-[#121414] dark:text-white leading-snug">
+                        TypeScript · React · Three.js · Python
+                      </span>
+                    </div>
+
+                    <div className="lg:py-4 xl:py-5 flex flex-col gap-0.5 sm:gap-1">
+                      <span className="text-[10.5px] sm:text-[12px] font-technical uppercase tracking-wider text-[#4A5252] dark:text-white/50">
+                        Education
+                      </span>
+                      <span className="text-[12.5px] sm:text-[14px] lg:text-[15px] font-semibold text-[#121414] dark:text-white leading-snug">
+                        Integrated M.Sc. IT, Surat
+                      </span>
+                    </div>
+
+                    <div className="lg:py-4 xl:py-5 flex flex-col gap-0.5 sm:gap-1">
+                      <span className="text-[10.5px] sm:text-[12px] font-technical uppercase tracking-wider text-[#4A5252] dark:text-white/50">
+                        Collaboration
+                      </span>
+                      <span className="text-[12.5px] sm:text-[14px] lg:text-[15px] font-semibold text-[#00A8BA] dark:text-[#dfff00] leading-snug">
+                        Open to roles &amp; projects
+                      </span>
+                    </div>
+                  </div>
+                </aside>
               </div>
             </div>
 
-            {/* Soft bottom gradient fade smoothing transition into Engineering Disciplines */}
-            <div
-              ref={heroExitFadeRef}
-              aria-hidden="true"
-              style={{ opacity: 0 }}
-              className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#F9FBE5] via-[#F9FBE5]/50 to-transparent dark:from-[#121414] dark:via-[#121414]/50 pointer-events-none will-change-[opacity]"
-            />
+            {/* Quiet bottom hairline anchor row */}
+            <div className="w-full max-w-[1400px] mx-auto px-5 sm:px-8 md:px-12 lg:px-16 pt-3 sm:pt-4 border-t border-[#C5C9AC] dark:border-white/10 flex items-center justify-between gap-4 shrink-0">
+              <button
+                type="button"
+                onClick={() => scrollToSection('section-domains')}
+                className="inline-flex items-center gap-2 text-[11px] sm:text-[12px] font-technical uppercase tracking-wider font-semibold text-[#4A5252] hover:text-[#00A8BA] dark:text-[#c6c9ab] dark:hover:text-[#dfff00] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Explore engineering disciplines</span>
+                <span className="sm:hidden">Engineering Disciplines</span>
+              </button>
+              <span className="text-[11px] sm:text-[12px] font-mono tabular-nums text-[#4A5252] dark:text-white/45 whitespace-nowrap">
+                01 / Portfolio
+              </span>
+            </div>
           </div>
+
+          {/* Soft bottom gradient fade smoothing transition into Engineering Disciplines */}
+          <div
+            ref={heroExitFadeRef}
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#F9FBE5] via-[#F9FBE5]/50 to-transparent dark:from-[#121414] dark:via-[#121414]/50 pointer-events-none will-change-[opacity]"
+          />
         </div>
       </div>
     </div>
